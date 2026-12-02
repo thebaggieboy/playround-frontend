@@ -78,11 +78,13 @@ export function OpexForm({
 
   let totalOpexEstimation = 0
   
-  const staffCost = (formData.totalHeadcount || 250) * (formData.averageAnnualSalary || 45000) * (1 + (formData.benefitsPayrollTax || 25) / 100)
+  const staffCost = Number(formData.totalHeadcount ?? 0)
+    * Number(formData.averageAnnualSalary ?? 0)
+    * (1 + Number(formData.benefitsPayrollTax ?? formData.benefitsPayrollTaxPct ?? 0) / 100)
   totalOpexEstimation += staffCost
   
-  totalOpexEstimation += (formData.powerElectricityCost || 300000)
-  totalOpexEstimation += (formData.waterGasUtilities || 100000)
+  totalOpexEstimation += Number(formData.powerElectricityCost ?? formData.powerElectricityCostAnnual ?? 0)
+  totalOpexEstimation += Number(formData.waterGasUtilities ?? formData.waterGasUtilitiesAnnual ?? 0)
   
   customOpexItems.forEach((item: any) => {
     if (item.type.includes('fixed')) {
@@ -97,11 +99,11 @@ export function OpexForm({
     }
   })
   
-  totalOpexEstimation += (formData.insuranceAnnual || 200000)
-  totalOpexEstimation += (formData.administrativeExpenses || 150000)
-  totalOpexEstimation += (formData.rentFacilities || 120000)
-  totalOpexEstimation += (formData.technologySoftware || 50000)
-  totalOpexEstimation += (formData.professionalFees || 75000)
+  totalOpexEstimation += Number(formData.insuranceAnnual ?? 0)
+  totalOpexEstimation += Number(formData.administrativeExpenses ?? formData.administrativeExpensesAnnual ?? 0)
+  totalOpexEstimation += Number(formData.rentFacilities ?? formData.rentFacilitiesAnnual ?? 0)
+  totalOpexEstimation += Number(formData.technologySoftware ?? formData.technologySoftwareAnnual ?? 0)
+  totalOpexEstimation += Number(formData.professionalFees ?? formData.professionalFeesAnnual ?? 0)
 
   return (
     <Card className="p-6 space-y-6">
@@ -109,6 +111,7 @@ export function OpexForm({
         <div>
           <h3 className="text-lg font-semibold text-foreground mb-4">{industryCopy.sectionNames.opex} (OpEx)</h3>
           <p className="text-sm text-muted-foreground">Define {industrySubType || industrySector} workforce, production inputs, utilities, lifecycle maintenance, insurance and site costs.</p>
+          <p className="mt-2 text-xs text-muted-foreground">No generic cost estimates are prefilled. Enter project-specific costs, including zero where a cost does not apply.</p>
         </div>
         
         <div className="bg-primary/10 border border-primary/20 px-4 py-3 rounded-lg text-left sm:text-right w-full sm:w-auto">
@@ -144,23 +147,23 @@ export function OpexForm({
       <div className={templateItems.length > 0 ? "pt-6 border-t border-border" : "pt-0 border-t border-border mt-6"}>
         <h4 className="text-sm font-semibold text-foreground mb-4 mt-6">{industryCopy.laborHeading}</h4>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <InputField label={industryCopy.workforceLabel} type="number" defaultValue="250"
+          <InputField label={industryCopy.workforceLabel} type="number"
             tooltip={`The total number of full-time equivalent employees supporting ${industrySubType || industrySector} operations.`}
-            value={formData?.totalHeadcount}
+            value={formData?.totalHeadcount ?? ""}
             onChange={(val) => updateFormData('totalHeadcount', Number(val))}
           />
-          <InputField label="Average Annual Salary" type="number" prefix="$" defaultValue="45000"
-            value={formData?.averageAnnualSalary}
+          <InputField label="Average Annual Salary" type="number" prefix="$"
+            value={formData?.averageAnnualSalary ?? ""}
             onChange={(val) => updateFormData('averageAnnualSalary', Number(val))}
           />
           {isStandardOrExpert && (
             <>
-              <InputField label="Salary Escalation Rate" type="number" suffix="%" defaultValue="5.0"
-                value={formData?.salaryEscalationRate}
+              <InputField label="Salary Escalation Rate" type="number" suffix="%"
+                value={formData?.salaryEscalationRate ?? ""}
                 onChange={(val) => updateFormData('salaryEscalationRate', Number(val))}
               />
-              <InputField label="Benefits & Payroll Tax" type="number" suffix="% of salary" defaultValue="25"
-                value={formData?.benefitsPayrollTax}
+              <InputField label="Benefits & Payroll Tax" type="number" suffix="% of salary"
+                value={formData?.benefitsPayrollTax ?? formData?.benefitsPayrollTaxPct ?? ""}
                 onChange={(val) => updateFormData('benefitsPayrollTax', Number(val))}
               />
             </>
@@ -169,7 +172,6 @@ export function OpexForm({
             label={`Total Annual ${industrySubType || industrySector} Workforce Cost`}
             type="number"
             prefix="$"
-            defaultValue={14062500}
             calculated
             value={staffCost}
           />
@@ -179,17 +181,17 @@ export function OpexForm({
       <div className="pt-6 border-t border-border">
         <h4 className="text-sm font-semibold text-foreground mb-4">{industrySubType || industrySector} Utilities & Facilities</h4>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <InputField label={industryCopy.primaryUtilityLabel} type="number" prefix="$" suffix="/year" defaultValue="300000"
-            value={formData?.powerElectricityCost}
+          <InputField label={industryCopy.primaryUtilityLabel} type="number" prefix="$" suffix="/year"
+            value={formData?.powerElectricityCost ?? formData?.powerElectricityCostAnnual ?? ""}
             onChange={(val) => updateFormData('powerElectricityCost', Number(val))}
           />
-          <InputField label={secondaryUtilityLabel} type="number" prefix="$" suffix="/year" defaultValue="100000"
-            value={formData?.waterGasUtilities}
+          <InputField label={secondaryUtilityLabel} type="number" prefix="$" suffix="/year"
+            value={formData?.waterGasUtilities ?? formData?.waterGasUtilitiesAnnual ?? ""}
             onChange={(val) => updateFormData('waterGasUtilities', Number(val))}
           />
           {isStandardOrExpert && (
-            <InputField label="Utilities Escalation Rate" type="number" suffix="%" defaultValue="4.0"
-              value={formData?.utilitiesEscalationRate}
+            <InputField label="Utilities Escalation Rate" type="number" suffix="%"
+              value={formData?.utilitiesEscalationRate ?? ""}
               onChange={(val) => updateFormData('utilitiesEscalationRate', Number(val))}
             />
           )}
@@ -200,24 +202,24 @@ export function OpexForm({
         <div className="pt-6 border-t border-border">
           <h4 className="text-sm font-semibold text-foreground mb-4">{industrySubType || industrySector} Maintenance, Replacement & Insurance</h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <InputField label={industrySector === "Energy & Power" ? "Routine Plant O&M Cost" : industrySector === "Mining and Natural Resources" ? "Mine & Processing Maintenance" : "Routine Maintenance Cost"} type="number" suffix="% of revenue" defaultValue="2.5"
-              value={formData?.regularMaintenance}
+            <InputField label={industrySector === "Energy & Power" ? "Routine Plant O&M Cost" : industrySector === "Mining and Natural Resources" ? "Mine & Processing Maintenance" : "Routine Maintenance Cost"} type="number" suffix="% of revenue"
+              value={formData?.regularMaintenance ?? formData?.regularMaintenancePctRevenue ?? ""}
               onChange={(val) => updateFormData('regularMaintenance', Number(val))}
             />
-            <InputField label="Insurance (Annual)" type="number" prefix="$" defaultValue="200000"
-              value={formData?.insuranceAnnual}
+            <InputField label="Insurance (Annual)" type="number" prefix="$"
+              value={formData?.insuranceAnnual ?? ""}
               onChange={(val) => updateFormData('insuranceAnnual', Number(val))}
             />
             {(projectType === "manufacturing" || projectType === "energy" || industrySector === "Oil & Gas") && (
               <>
-                <InputField label={industrySector === "Energy & Power" ? "Major Plant Overhaul / Outage Cost" : "Turnaround Maintenance Cost"} type="number" prefix="$" defaultValue="2000000"
+                <InputField label={industrySector === "Energy & Power" ? "Major Plant Overhaul / Outage Cost" : "Turnaround Maintenance Cost"} type="number" prefix="$"
                   tooltip="The lump-sum cost of scheduled major plant or production-asset maintenance and inspection."
-                  value={formData?.turnAroundMaintenanceTamCost}
+                  value={formData?.turnAroundMaintenanceTamCost ?? ""}
                   onChange={(val) => updateFormData('turnAroundMaintenanceTamCost', Number(val))}
                 />
-                <InputField label="Major Maintenance Interval" type="number" suffix="years" defaultValue="5"
+                <InputField label="Major Maintenance Interval" type="number" suffix="years"
                   tooltip="Years between scheduled major maintenance or overhaul events."
-                  value={formData?.tamFrequency}
+                  value={formData?.tamFrequency ?? ""}
                   onChange={(val) => updateFormData('tamFrequency', Number(val))}
                 />
               </>
@@ -234,25 +236,25 @@ export function OpexForm({
         >
           <h4 className="text-sm font-semibold text-foreground mb-4">{commercialCostHeading}</h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <InputField label="Marketing & Sales" type="number" suffix="% of revenue" defaultValue="8.0"
-              value={formData?.marketingSales}
+            <InputField label="Marketing & Sales" type="number" suffix="% of revenue"
+              value={formData?.marketingSales ?? formData?.marketingSalesPctRevenue ?? ""}
               onChange={(val) => updateFormData('marketingSales', Number(val))}
             />
-            <InputField label="Administrative Expenses" type="number" prefix="$" suffix="/year" defaultValue="150000"
-              value={formData?.administrativeExpenses}
+            <InputField label="Administrative Expenses" type="number" prefix="$" suffix="/year"
+              value={formData?.administrativeExpenses ?? formData?.administrativeExpensesAnnual ?? ""}
               onChange={(val) => updateFormData('administrativeExpenses', Number(val))}
             />
-            <InputField label="Rent & Facilities" type="number" prefix="$" suffix="/year" defaultValue="120000"
-              value={formData?.rentFacilities}
+            <InputField label="Rent & Facilities" type="number" prefix="$" suffix="/year"
+              value={formData?.rentFacilities ?? formData?.rentFacilitiesAnnual ?? ""}
               onChange={(val) => updateFormData('rentFacilities', Number(val))}
             />
-            <InputField label="Technology & Software" type="number" prefix="$" suffix="/year" defaultValue="50000"
-              value={formData?.technologySoftware}
+            <InputField label="Technology & Software" type="number" prefix="$" suffix="/year"
+              value={formData?.technologySoftware ?? formData?.technologySoftwareAnnual ?? ""}
               onChange={(val) => updateFormData('technologySoftware', Number(val))}
             />
-            <InputField label="Professional Fees" type="number" prefix="$" suffix="/year" defaultValue="75000"
+            <InputField label="Professional Fees" type="number" prefix="$" suffix="/year"
               tooltip="Legal, accounting, consulting"
-              value={formData?.professionalFees}
+              value={formData?.professionalFees ?? formData?.professionalFeesAnnual ?? ""}
               onChange={(val) => updateFormData('professionalFees', Number(val))}
             />
           </div>

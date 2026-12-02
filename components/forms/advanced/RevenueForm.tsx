@@ -161,12 +161,12 @@ export function RevenueForm({
 
               {(isVolumePriceModel || isGenericVolumeModel) && (
                 <>
-                  <InputField label={industrySector === "Energy & Power" ? "Year 1 Net Energy / Product Sold" : industrySector === "Mining and Natural Resources" ? "Year 1 Saleable Mineral / Product Volume" : industrySector === "Healthcare" ? "Year 1 Patient / Procedure Volume" : industrySector === "Real Estate" ? "Year 1 Units / Area Leased or Sold" : "Year 1 Sales / Service Volume"} type="number" onChange={(value) => updateRevenueProduct(idx, 'year1SalesVolume', Number(value))} defaultValue="500000" value={product.year1SalesVolume} />
-                  <InputField label={industrySector === "Energy & Power" ? "Energy Tariff / Contract Price (Year 1)" : industrySector === "Mining and Natural Resources" ? "Commodity Price (Year 1)" : industrySector === "Healthcare" ? "Service Tariff / Fee (Year 1)" : industrySector === "Real Estate" ? "Rent / Sale Price per Unit (Year 1)" : "Unit Price / Service Fee (Year 1)"} type="number" prefix="$" currency={product.currency || formData.reportingCurrency || "USD ($)"} onChange={(value) => updateRevenueProduct(idx, 'unitPriceYear1', Number(value))} defaultValue="120" value={product.unitPriceYear1} />
+                  <InputField label={industrySector === "Energy & Power" ? "Year 1 Net Energy / Product Sold" : industrySector === "Mining and Natural Resources" ? "Year 1 Saleable Mineral / Product Volume" : industrySector === "Healthcare" ? "Year 1 Patient / Procedure Volume" : industrySector === "Real Estate" ? "Year 1 Units / Area Leased or Sold" : "Year 1 Sales / Service Volume"} type="number" onChange={(value) => updateRevenueProduct(idx, 'year1SalesVolume', Number(value))} value={product.year1SalesVolume ?? ""} />
+                  <InputField label={industrySector === "Energy & Power" ? "Energy Tariff / Contract Price (Year 1)" : industrySector === "Mining and Natural Resources" ? "Commodity Price (Year 1)" : industrySector === "Healthcare" ? "Service Tariff / Fee (Year 1)" : industrySector === "Real Estate" ? "Rent / Sale Price per Unit (Year 1)" : "Unit Price / Service Fee (Year 1)"} type="number" prefix="$" currency={product.currency || formData.reportingCurrency || "USD ($)"} onChange={(value) => updateRevenueProduct(idx, 'unitPriceYear1', Number(value))} value={product.unitPriceYear1 ?? ""} />
                   {isStandardOrExpert && (
                     <>
-                      <InputField label="Volume Growth Rate" type="number" suffix="%" onChange={(value) => updateRevenueProduct(idx, 'volumeGrowthRate', Number(value))} defaultValue="5.0" value={product.volumeGrowthRate} />
-                      <InputField label="Price Escalation Rate" type="number" suffix="%" onChange={(value) => updateRevenueProduct(idx, 'priceEscalationRate', Number(value))} defaultValue="2.5" value={product.priceEscalationRate} />
+                      <InputField label="Volume Growth Rate" type="number" suffix="%" onChange={(value) => updateRevenueProduct(idx, 'volumeGrowthRate', Number(value))} value={product.volumeGrowthRate ?? ""} />
+                      <InputField label="Price Escalation Rate" type="number" suffix="%" onChange={(value) => updateRevenueProduct(idx, 'priceEscalationRate', Number(value))} value={product.priceEscalationRate ?? ""} />
                     </>
                   )}
                 </>
@@ -174,12 +174,12 @@ export function RevenueForm({
 
               {isTariffModel && (
                 <>
-                  <InputField label="Capacity Factor" type="number" suffix="%" onChange={(value) => updateRevenueProduct(idx, 'capacityFactor', Number(value))} defaultValue="85" value={product.capacityFactor} />
-                  <InputField label="Tariff Rate" type="number" prefix="$" currency={product.currency || formData.reportingCurrency || "USD ($)"} onChange={(value) => updateRevenueProduct(idx, 'tariffRate', Number(value))} defaultValue="0.10" value={product.tariffRate} />
+                  <InputField label="Capacity Factor" type="number" suffix="%" onChange={(value) => updateRevenueProduct(idx, 'capacityFactor', Number(value))} value={product.capacityFactor ?? ""} />
+                  <InputField label="Tariff Rate" type="number" prefix="$" currency={product.currency || formData.reportingCurrency || "USD ($)"} onChange={(value) => updateRevenueProduct(idx, 'tariffRate', Number(value))} value={product.tariffRate ?? ""} />
                   {isStandardOrExpert && (
                     <>
-                      <InputField label="Take-or-Pay Minimum" type="number" suffix="%" onChange={(value) => updateRevenueProduct(idx, 'takeOrPayPct', Number(value))} defaultValue="80" value={product.takeOrPayPct} />
-                      <InputField label="Tariff Escalation" type="number" suffix="%" onChange={(value) => updateRevenueProduct(idx, 'tariffEscalation', Number(value))} defaultValue="2.0" value={product.tariffEscalation} />
+                      <InputField label="Take-or-Pay Minimum" type="number" suffix="%" onChange={(value) => updateRevenueProduct(idx, 'takeOrPayPct', Number(value))} value={product.takeOrPayPct ?? ""} />
+                      <InputField label="Tariff Escalation" type="number" suffix="%" onChange={(value) => updateRevenueProduct(idx, 'tariffEscalation', Number(value))} value={product.tariffEscalation ?? ""} />
                     </>
                   )}
                 </>
@@ -187,12 +187,12 @@ export function RevenueForm({
 
               {isSubscriptionModel && (
                 <>
-                  <InputField label="Initial Customers" type="number" onChange={(value) => updateRevenueProduct(idx, 'initialCustomers', Number(value))} defaultValue="1000" value={product.initialCustomers} />
-                  <InputField label="ARPU (Monthly)" type="number" prefix="$" currency={product.currency || formData.reportingCurrency || "USD ($)"} onChange={(value) => updateRevenueProduct(idx, 'arpuMonthly', Number(value))} defaultValue="50" value={product.arpuMonthly} />
+                  <InputField label="Initial Customers" type="number" onChange={(value) => updateRevenueProduct(idx, 'initialCustomers', Number(value))} value={product.initialCustomers ?? ""} />
+                  <InputField label="ARPU (Monthly)" type="number" prefix="$" currency={product.currency || formData.reportingCurrency || "USD ($)"} onChange={(value) => updateRevenueProduct(idx, 'arpuMonthly', Number(value))} value={product.arpuMonthly ?? ""} />
                   {isStandardOrExpert && (
                     <>
-                      <InputField label="Customer Growth Rate" type="number" suffix="%/month" onChange={(value) => updateRevenueProduct(idx, 'customerGrowthRate', Number(value))} defaultValue="5.0" value={product.customerGrowthRate} />
-                      <InputField label="Churn Rate" type="number" suffix="%/month" onChange={(value) => updateRevenueProduct(idx, 'churnRate', Number(value))} defaultValue="2.0" value={product.churnRate} />
+                      <InputField label="Customer Growth Rate" type="number" suffix="%/month" onChange={(value) => updateRevenueProduct(idx, 'customerGrowthRate', Number(value))} value={product.customerGrowthRate ?? ""} />
+                      <InputField label="Churn Rate" type="number" suffix="%/month" onChange={(value) => updateRevenueProduct(idx, 'churnRate', Number(value))} value={product.churnRate ?? ""} />
                     </>
                   )}
                 </>
@@ -200,12 +200,12 @@ export function RevenueForm({
 
               {isRentalModel && (
                 <>
-                  <InputField label="Number of Units" type="number" defaultValue="18" onChange={(val) => updateRevenueProduct(idx, 'numberOfUnits', Number(val))} value={product.numberOfUnits || formData.numberOfUnits} />
-                  <InputField label="Rent per Unit/Area" type="number" prefix="$" currency={product.currency || formData.reportingCurrency || "USD ($)"} defaultValue="2500" onChange={(val) => updateRevenueProduct(idx, 'rentPerUnit', Number(val))} value={product.rentPerUnit} />
+                  <InputField label="Number of Units" type="number" onChange={(val) => updateRevenueProduct(idx, 'numberOfUnits', Number(val))} value={product.numberOfUnits ?? formData.numberOfUnits ?? ""} />
+                  <InputField label="Rent per Unit/Area" type="number" prefix="$" currency={product.currency || formData.reportingCurrency || "USD ($)"} onChange={(val) => updateRevenueProduct(idx, 'rentPerUnit', Number(val))} value={product.rentPerUnit ?? ""} />
                   {isStandardOrExpert && (
                     <>
-                      <InputField label="Occupancy Rate" type="number" suffix="%" defaultValue="85" onChange={(val) => updateRevenueProduct(idx, 'occupancyRate', Number(val))} value={product.occupancyRate} />
-                      <InputField label="Lease Escalation Rate" type="number" suffix="%" defaultValue="5.0" onChange={(val) => updateRevenueProduct(idx, 'leaseEscalation', Number(val))} value={product.leaseEscalation} />
+                      <InputField label="Occupancy Rate" type="number" suffix="%" onChange={(val) => updateRevenueProduct(idx, 'occupancyRate', Number(val))} value={product.occupancyRate ?? ""} />
+                      <InputField label="Lease Escalation Rate" type="number" suffix="%" onChange={(val) => updateRevenueProduct(idx, 'leaseEscalation', Number(val))} value={product.leaseEscalation ?? ""} />
                     </>
                   )}
                 </>
@@ -213,20 +213,20 @@ export function RevenueForm({
 
               {isContractModel && (
                 <>
-                  <InputField label="Annual Contract Value" type="number" prefix="$" currency={product.currency || formData.reportingCurrency || "USD ($)"} defaultValue="1000000" onChange={(val) => updateRevenueProduct(idx, 'contractValue', Number(val))} value={product.contractValue} />
-                  <InputField label="Contract Duration" type="number" suffix="years" defaultValue="5" onChange={(val) => updateRevenueProduct(idx, 'contractDuration', Number(val))} value={product.contractDuration} />
+                  <InputField label="Annual Contract Value" type="number" prefix="$" currency={product.currency || formData.reportingCurrency || "USD ($)"} onChange={(val) => updateRevenueProduct(idx, 'contractValue', Number(val))} value={product.contractValue ?? ""} />
+                  <InputField label="Contract Duration" type="number" suffix="years" onChange={(val) => updateRevenueProduct(idx, 'contractDuration', Number(val))} value={product.contractDuration ?? ""} />
                 </>
               )}
             </div>
             
             {(formData?.industrySector === "Real Estate" || projectType === "real_estate") && revModelType !== "Rental/Lease" && isStandardOrExpert && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-                 <InputField label="GBA (Gross Building Area)" type="number" suffix="sq.m" defaultValue="456"
-                  value={product.gbaGrossBuildingArea || formData?.gbaGrossBuildingArea}
+                 <InputField label="GBA (Gross Building Area)" type="number" suffix="sq.m"
+                  value={product.gbaGrossBuildingArea ?? formData?.gbaGrossBuildingArea ?? ""}
                   onChange={(val) => updateRevenueProduct(idx, 'gbaGrossBuildingArea', Number(val))}
                 />
-                <InputField label="Lettable Area" type="number" suffix="sq.m" defaultValue="387.6" calculated
-                  value={product.lettableArea || formData?.lettableArea}
+                <InputField label="Lettable Area" type="number" suffix="sq.m" calculated
+                  value={product.lettableArea ?? formData?.lettableArea ?? ""}
                   onChange={(val) => updateRevenueProduct(idx, 'lettableArea', Number(val))}
                 />
               </div>
@@ -302,14 +302,6 @@ export function RevenueForm({
                   defaultValue="24"
                   value={formData?.salesAbsorptionPeriod}
                   onChange={(val) => updateFormData('salesAbsorptionPeriod', Number(val))}
-                />
-                <InputField
-                  label="Pre-sales / Off-plan %"
-                  type="number"
-                  suffix="%"
-                  defaultValue="30"
-                  value={formData?.preSalesOffPlanPct}
-                  onChange={(val) => updateFormData('preSalesOffPlanPct', Number(val))}
                 />
               </>
             )}

@@ -69,11 +69,11 @@ export function CapexForm({
 
   // Calculate Hard Costs
   let hardCosts = 0
-  hardCosts += Number(formData.landValue || 13711180)
-  hardCosts += Number(formData.buildingCivilWorks || 109626400)
-  hardCosts += Number(formData.plantMachineryEquipment || 20554950)
-  hardCosts += Number(formData.ffeFurnitureFixtures || 6851650)
-  hardCosts += Number(formData.vehiclesItEquipment || 1000000)
+  hardCosts += Number(formData.landValue ?? 0)
+  hardCosts += Number(formData.buildingCivilWorks ?? 0)
+  hardCosts += Number(formData.plantMachineryEquipment ?? 0)
+  hardCosts += Number(formData.ffeFurnitureFixtures ?? 0)
+  hardCosts += Number(formData.vehiclesItEquipment ?? 0)
   
   customCapexItems.forEach((item: any) => {
     if (item.category === "Construction" || item.category === "Equipment" || item.category === "Land") {
@@ -83,8 +83,8 @@ export function CapexForm({
 
   // Calculate Soft Costs
   let softCosts = 0
-  softCosts += Number(formData.projectContingency || 13711180)
-  softCosts += Number(formData.preOperatingExpenses || 6851650)
+  softCosts += Number(formData.projectContingency ?? 0)
+  softCosts += Number(formData.preOperatingExpenses ?? 0)
   
   customCapexItems.forEach((item: any) => {
     if (item.category === "Soft Costs" || item.category === "Other") {
@@ -93,24 +93,26 @@ export function CapexForm({
   })
 
   const totalCapexExclFinancing = hardCosts + softCosts
-  const capacity = Number(formData.projectCapacity || formData.totalCapacity || 1)
+  const capacity = Number(formData.projectCapacity ?? formData.totalCapacity ?? 0)
   const costPerUnit = capacity > 0 ? totalCapexExclFinancing / capacity : 0
 
   // Drawdown validation
-  const ddY1 = Number(formData.drawdownYear1 || 60)
-  const ddY2 = Number(formData.drawdownYear2 || 30)
-  const ddY3 = Number(formData.drawdownYear3 || 10)
-  const ddY4 = Number(formData.drawdownYear4 || 0)
-  const ddY5 = Number(formData.drawdownYear5 || 0)
+  const ddY1 = Number(formData.drawdownYear1 ?? 0)
+  const ddY2 = Number(formData.drawdownYear2 ?? 0)
+  const ddY3 = Number(formData.drawdownYear3 ?? 0)
+  const ddY4 = Number(formData.drawdownYear4 ?? 0)
+  const ddY5 = Number(formData.drawdownYear5 ?? 0)
   const totalDrawdown = ddY1 + ddY2 + ddY3 + ddY4 + ddY5
   const drawdownValid = Math.abs(totalDrawdown - 100) < 0.01
 
   // Funding gap validation
-  const equityPct = Number(formData.equityPercentage || 30)
-  const debtPct = Number(formData.debtPercentage || 70)
-  const grantPct = Number(formData.grantPercentage || 0)
-  const totalFunding = equityPct + debtPct + grantPct
+  const equityPct = Number(formData.equityPercentage ?? 0)
+  const debtPct = Number(formData.debtPercentage ?? 0)
+  const grantPct = Number(formData.grantPercentage ?? 0)
+  const totalFunding = equityPct + debtPct
   const fundingGap = 100 - totalFunding
+  const unsupportedGrant = grantPct !== 0
+  const fundingReady = Math.abs(fundingGap) <= 0.1 && !unsupportedGrant
 
   return (
     <Card className="p-6 space-y-6">
@@ -118,40 +120,43 @@ export function CapexForm({
         <div>
           <h3 className="text-lg font-semibold text-foreground mb-4">{industryCopy.sectionNames.capex} (CAPEX)</h3>
           <p className="text-sm text-muted-foreground">Define {industrySubType || industrySector} site, civil works, core assets, development costs, phasing and asset links.</p>
+          <p className="mt-2 text-xs text-muted-foreground">No generic cost estimates are prefilled. Enter project-specific costs, including zero where an item does not apply.</p>
         </div>
         
         {/* Funding Gap Banner */}
-        <div className={`px-4 py-3 rounded-lg text-left sm:text-right w-full sm:w-auto border ${Math.abs(fundingGap) > 0.1 ? 'bg-red-50 border-red-200 dark:bg-red-950/20 dark:border-red-900' : 'bg-green-50 border-green-200 dark:bg-green-950/20 dark:border-green-900'}`}>
+        <div className={`px-4 py-3 rounded-lg text-left sm:text-right w-full sm:w-auto border ${!fundingReady ? 'bg-red-50 border-red-200 dark:bg-red-950/20 dark:border-red-900' : 'bg-green-50 border-green-200 dark:bg-green-950/20 dark:border-green-900'}`}>
           <div className="flex items-center gap-2 justify-start sm:justify-end mb-1">
-            {Math.abs(fundingGap) > 0.1 ? (
+            {!fundingReady ? (
               <AlertCircle className="w-4 h-4 text-red-500" />
             ) : (
               <CheckCircle2 className="w-4 h-4 text-green-500" />
             )}
-            <p className={`text-xs font-medium uppercase tracking-wider ${Math.abs(fundingGap) > 0.1 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
+            <p className={`text-xs font-medium uppercase tracking-wider ${!fundingReady ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
               Funding Status
             </p>
           </div>
-          {Math.abs(fundingGap) > 0.1 ? (
-            <p className="text-sm font-bold text-red-600 dark:text-red-400">Gap: {fundingGap.toFixed(1)}%</p>
+          {!fundingReady ? (
+            <p className="text-sm font-bold text-red-600 dark:text-red-400">
+              {unsupportedGrant ? "Grant funding is not supported" : `Gap: ${fundingGap.toFixed(1)}%`}
+            </p>
           ) : (
             <p className="text-sm font-bold text-green-600 dark:text-green-400">Fully Funded</p>
           )}
-          <p className="text-[10px] text-muted-foreground mt-0.5">Eq: {equityPct}% | Db: {debtPct}% | Gr: {grantPct}%</p>
+          <p className="text-[10px] text-muted-foreground mt-0.5">Equity: {equityPct}% | Debt: {debtPct}%</p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <InputField label={landLabel} type="number" prefix="$" defaultValue="13711180" tooltip={`The project-specific land, site lease or access-right cost for ${industrySubType || industrySector}.`} value={formData?.landValue} onChange={(val) => updateFormData('landValue', Number(val))} />
-        <InputField label={industryCopy.capexCivilLabel} type="number" prefix="$" defaultValue="109626400" tooltip={`Costs associated with ${industrySubType || industrySector} site preparation, civil works and infrastructure.`} value={formData?.buildingCivilWorks} onChange={(val) => updateFormData('buildingCivilWorks', Number(val))} />
-        <InputField label={industryCopy.capexAssetLabel} type="number" prefix="$" defaultValue="20554950" tooltip={`The cost of purchasing and installing primary ${industrySubType || industrySector} operational assets.`} value={formData?.plantMachineryEquipment} onChange={(val) => updateFormData('plantMachineryEquipment', Number(val))} />
-        <InputField label={ffeLabel} type="number" prefix="$" defaultValue="6851650" tooltip={`Specialist fixtures, control systems and equipment supporting ${industrySubType || industrySector} operations.`} value={formData?.ffeFurnitureFixtures} onChange={(val) => updateFormData('ffeFurnitureFixtures', Number(val))} />
+        <InputField label={landLabel} type="number" prefix="$" tooltip={`Enter the project-specific land, site lease or access-right cost for ${industrySubType || industrySector}.`} value={formData?.landValue ?? ""} onChange={(val) => updateFormData('landValue', Number(val))} />
+        <InputField label={industryCopy.capexCivilLabel} type="number" prefix="$" tooltip={`Enter costs associated with ${industrySubType || industrySector} site preparation, civil works and infrastructure.`} value={formData?.buildingCivilWorks ?? ""} onChange={(val) => updateFormData('buildingCivilWorks', Number(val))} />
+        <InputField label={industryCopy.capexAssetLabel} type="number" prefix="$" tooltip={`Enter the cost of purchasing and installing primary ${industrySubType || industrySector} operational assets.`} value={formData?.plantMachineryEquipment ?? ""} onChange={(val) => updateFormData('plantMachineryEquipment', Number(val))} />
+        <InputField label={ffeLabel} type="number" prefix="$" tooltip={`Enter specialist fixtures, control systems and equipment supporting ${industrySubType || industrySector}.`} value={formData?.ffeFurnitureFixtures ?? ""} onChange={(val) => updateFormData('ffeFurnitureFixtures', Number(val))} />
         {isStandardOrExpert && (
           <>
-            <InputField label="Vehicles & IT Equipment" type="number" prefix="$" defaultValue="1000000" tooltip="Vehicles, computers, servers, and software." value={formData?.vehiclesItEquipment} onChange={(val) => updateFormData('vehiclesItEquipment', Number(val))} />
-            <InputField label="Project Contingency" type="number" prefix="$" defaultValue="13711180" tooltip="A reserve fund for unexpected costs or overruns." value={formData?.projectContingency} onChange={(val) => updateFormData('projectContingency', Number(val))} />
-            <InputField label="Pre-Operating Expenses" type="number" prefix="$" defaultValue="6851650" tooltip="Expenses incurred before the project begins generating revenue (e.g., training, marketing)." value={formData?.preOperatingExpenses} onChange={(val) => updateFormData('preOperatingExpenses', Number(val))} />
-            <InputField label="Initial Working Capital" type="number" prefix="$" defaultValue="5000000" tooltip="Funds required to cover day-to-day operations until the business becomes self-sustaining." value={formData?.initialWorkingCapital} onChange={(val) => updateFormData('initialWorkingCapital', Number(val))} />
+            <InputField label="Vehicles & IT Equipment" type="number" prefix="$" tooltip="Enter project-specific vehicle and IT equipment costs." value={formData?.vehiclesItEquipment ?? ""} onChange={(val) => updateFormData('vehiclesItEquipment', Number(val))} />
+            <InputField label="Project Contingency" type="number" prefix="$" tooltip="Enter a fixed contingency amount. Do not duplicate the percentage contingency below." value={formData?.projectContingency ?? ""} onChange={(val) => updateFormData('projectContingency', Number(val))} />
+            <InputField label="Pre-Operating Expenses" type="number" prefix="$" tooltip="Enter project-specific expenses incurred before operations begin." value={formData?.preOperatingExpenses ?? ""} onChange={(val) => updateFormData('preOperatingExpenses', Number(val))} />
+            <InputField label="Initial Working Capital" type="number" prefix="$" tooltip="Enter initial working capital only when it is not already included in the working-capital schedule." value={formData?.initialWorkingCapital ?? ""} onChange={(val) => updateFormData('initialWorkingCapital', Number(val))} />
           </>
         )}
       </div>
@@ -213,9 +218,9 @@ export function CapexForm({
       <div className="pt-6 border-t border-border">
         <h4 className="text-sm font-semibold text-foreground mb-4">{industrySubType || industrySector} Development CAPEX & Drawdown Schedule</h4>
         <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-          <InputField label="Year 1" type="number" suffix="%" defaultValue="60" value={formData?.drawdownYear1} onChange={(val) => updateFormData('drawdownYear1', Number(val))} error={!drawdownValid ? "Invalid total" : undefined} />
-          <InputField label="Year 2" type="number" suffix="%" defaultValue="30" value={formData?.drawdownYear2} onChange={(val) => updateFormData('drawdownYear2', Number(val))} error={!drawdownValid ? "Invalid total" : undefined} />
-          <InputField label="Year 3" type="number" suffix="%" defaultValue="10" value={formData?.drawdownYear3} onChange={(val) => updateFormData('drawdownYear3', Number(val))} error={!drawdownValid ? "Invalid total" : undefined} />
+          <InputField label="Year 1" type="number" suffix="%" value={formData?.drawdownYear1 ?? 0} onChange={(val) => updateFormData('drawdownYear1', Number(val))} error={!drawdownValid ? "Invalid total" : undefined} />
+          <InputField label="Year 2" type="number" suffix="%" value={formData?.drawdownYear2 ?? 0} onChange={(val) => updateFormData('drawdownYear2', Number(val))} error={!drawdownValid ? "Invalid total" : undefined} />
+          <InputField label="Year 3" type="number" suffix="%" value={formData?.drawdownYear3 ?? 0} onChange={(val) => updateFormData('drawdownYear3', Number(val))} error={!drawdownValid ? "Invalid total" : undefined} />
           {isStandardOrExpert && (
             <>
               <InputField label="Year 4" type="number" suffix="%" defaultValue="0" value={formData?.drawdownYear4} onChange={(val) => updateFormData('drawdownYear4', Number(val))} error={!drawdownValid ? "Invalid total" : undefined} />

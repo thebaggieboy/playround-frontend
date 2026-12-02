@@ -24,6 +24,32 @@ export function DebtForm({
   const industryCopy = getIndustryFormCopy(industry, subType)
   
   const customDebtTranches = formData.customDebtTranches || []
+  const amount = (...values: unknown[]) => {
+    const value = values.find(candidate => candidate !== undefined && candidate !== null && candidate !== "")
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? parsed : 0
+  }
+  const hardCosts = [
+    amount(formData.landValue, formData.landCost),
+    amount(formData.buildingCivilWorks, formData.constructionBuildingCost),
+    amount(formData.plantMachineryEquipment, formData.equipmentMachineryCost),
+    amount(formData.ffeFurnitureFixtures, formData.ffeCost),
+    amount(formData.carpark_cost, formData.multiStoreyCarParkCost),
+    amount(formData.amenities_cost, formData.amenitiesCost),
+    amount(formData.apartment_construction_cost, formData.apartmentConstruction),
+    amount(formData.hotel_commercial_cost, formData.hotelCommercialConstruction),
+  ].reduce((total, cost) => total + cost, 0)
+  const softCostPct = [
+    amount(formData.contingencyPct, formData.contingency),
+    amount(formData.professionalFeesPct, formData.professionalFees),
+    amount(formData.permitsApprovalsPct, formData.permitsApprovals),
+    amount(formData.vatOnConstructionPct, formData.vatOnConstruction),
+  ].reduce((total, percentage) => total + percentage, 0)
+  const totalProjectCost = hardCosts * (1 + softCostPct / 100)
+  const equityPercentage = amount(formData.equityPercentage)
+  const debtPercentage = amount(formData.debtPercentage)
+  const equityAmount = totalProjectCost * equityPercentage / 100
+  const debtAmount = totalProjectCost * debtPercentage / 100
 
   const handleAddTranche = () => {
     if (customDebtTranches.length < 5) {
@@ -57,20 +83,20 @@ export function DebtForm({
       <Alert>
         <Info className="h-4 w-4" />
         <AlertDescription>
-          Define the capital structure, financing route and funding mix for this {subType} project.
+          Enter an approved funding mix for this {subType} project. No generic equity/debt assumption is prefilled.
         </AlertDescription>
       </Alert>
 
       <div className="pt-4">
         <h4 className="text-sm font-semibold text-foreground mb-4">{subType} Capital Structure & Funding Mix</h4>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <InputField label="Total Project Cost" type="number" prefix="$" defaultValue="184215458" calculated tooltip="The comprehensive project cost that requires funding (Final Development Cost)." value={formData?.totalProjectCost} onChange={(val) => updateFormData('totalProjectCost', Number(val))} />
-          <InputField label="Equity Percentage" type="number" suffix="%" defaultValue="23.9" tooltip="The portion of the project cost funded by shareholders' capital." value={formData?.equityPercentage} onChange={(val) => updateFormData('equityPercentage', Number(val))} />
-          <InputField label="Equity Amount" type="number" prefix="$" defaultValue="43983691" tooltip="Calculated dollar amount of equity needed based on the percentage." calculated value={formData?.equityAmount} onChange={(val) => updateFormData('equityAmount', Number(val))} />
-          <InputField label="Debt Percentage" type="number" suffix="%" defaultValue="43.0" tooltip="The portion of the project cost funded by external bank loans or bonds." value={formData?.debtPercentage} onChange={(val) => updateFormData('debtPercentage', Number(val))} />
-          <InputField label="Debt Amount" type="number" prefix="$" defaultValue="79155515" tooltip="Calculated dollar amount of debt needed based on the percentage." calculated value={formData?.debtAmount} onChange={(val) => updateFormData('debtAmount', Number(val))} />
+          <InputField label="Total Project Cost" type="number" prefix="$" calculated tooltip="Calculated from the CAPEX cost lines and percentage-based soft costs supported by the model." value={totalProjectCost} />
+          <InputField label="Equity Percentage" type="number" suffix="%" defaultValue="0" tooltip="Enter the approved share of project cost funded by equity." value={formData?.equityPercentage ?? 0} onChange={(val) => updateFormData('equityPercentage', Number(val))} />
+          <InputField label="Equity Amount" type="number" prefix="$" calculated tooltip="Calculated project cost multiplied by the equity percentage." value={equityAmount} />
+          <InputField label="Debt Percentage" type="number" suffix="%" defaultValue="0" tooltip="Enter the approved share of project cost funded by debt." value={formData?.debtPercentage ?? 0} onChange={(val) => updateFormData('debtPercentage', Number(val))} />
+          <InputField label="Debt Amount" type="number" prefix="$" calculated tooltip="Calculated project cost multiplied by the debt percentage." value={debtAmount} />
           {industry === "Real Estate" && (
-            <InputField label="Off-Plan Sales / Pre-sales %" type="number" suffix="%" defaultValue="33.2" tooltip="Funding derived from property-buyer deposits before completion." value={formData?.offPlanSalesPreSalesPct} onChange={(val) => updateFormData('offPlanSalesPreSalesPct', Number(val))} />
+            <InputField label="Off-Plan Sales / Pre-sales %" type="number" suffix="%" defaultValue="0" tooltip="A separate Real Estate funding source. Pre-sales are not included in the equity/debt split." value={formData?.preSalesOffPlanPct ?? 0} onChange={(val) => updateFormData('preSalesOffPlanPct', Number(val))} />
           )}
         </div>
       </div>

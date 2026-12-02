@@ -220,7 +220,10 @@ export default function ModelDetailPage() {
       const res = await fetch(`${API_BASE_URL}/models/${id}/export_excel/`, {
         headers: { 'Authorization': `JWT ${getAuthToken()}` }
       })
-      if (!res.ok) throw new Error('Export failed')
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}))
+        throw new Error(errorData.detail || errorData.error || 'Export failed')
+      }
       const blob = await res.blob()
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -244,7 +247,10 @@ export default function ModelDetailPage() {
       const res = await fetch(`${API_BASE_URL}/models/${id}/export_pdf/`, {
         headers: { 'Authorization': `JWT ${getAuthToken()}` }
       })
-      if (!res.ok) throw new Error('PDF Export failed')
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}))
+        throw new Error(errorData.detail || errorData.error || 'PDF Export failed')
+      }
       const blob = await res.blob()
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -360,11 +366,11 @@ export default function ModelDetailPage() {
                     {isCalculating ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <PlayCircle className="w-4 h-4 mr-2" />}
                     {isCalculating ? "Calculating..." : "Run Calculation"}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={handleExportExcel} disabled={isExporting}>
+                  <DropdownMenuItem onClick={handleExportExcel} disabled={isExporting || !model?.last_calculated_at}>
                     {isExporting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
                     {isExporting ? 'Exporting...' : 'Export as Excel'}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={handleExportPdf} disabled={isExportingPdf}>
+                  <DropdownMenuItem onClick={handleExportPdf} disabled={isExportingPdf || !model?.last_calculated_at}>
                     {isExportingPdf ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileText className="w-4 h-4 mr-2" />}
                     {isExportingPdf ? 'Exporting...' : 'Export as PDF'}
                   </DropdownMenuItem>

@@ -236,8 +236,8 @@ export default function InputModelPage() {
     vatOnConstructionPct: 7.5,
 
     // Debt Financing
-    equityPercentage: 23.9,
-    debtPercentage: 43.0,
+    equityPercentage: 0,
+    debtPercentage: 0,
     baseRateType: "SOFR",
     baseRateValue: 5.0,
     interestMarginSpread: 3.5,
@@ -660,14 +660,17 @@ export default function InputModelPage() {
       )
 
       if (!response.ok) {
-        throw new Error('Failed to save template')
+        const errorData = await response.json().catch(() => ({}))
+        const errorMessage = errorData.detail || errorData.error || errorData.message
+        throw new Error(typeof errorMessage === "string" ? errorMessage : "Failed to save template")
       }
+      const savedTemplate = await response.json()
 
       toast({
         title: "✨ Template Successfully Saved",
         description: (
           <div className="flex flex-col gap-1 mt-1">
-            <span className="text-sm font-medium">"{template.name}"</span>
+            <span className="text-sm font-medium">"{savedTemplate.name ?? `${formData.projectName} Template`}"</span>
             <span className="text-xs text-muted-foreground">Ready to be used for your next model.</span>
           </div>
         ) as any,

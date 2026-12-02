@@ -31,6 +31,7 @@ import {
   X,
   Loader2,      // ← ADD THIS LINE
   CheckCircle,
+  AlertCircle,
 } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -43,7 +44,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { selectToken } from "@/features/token/tokenSlice"
 import { useSelector } from "react-redux"
 import { useToast } from "@/hooks/use-toast"
@@ -109,6 +110,31 @@ const FORM_SECTIONS: Array<{ name: string; fields: string[] }> = [
   { name: "Valuation", fields: ["exitYear", "exitMultipleEvEbitda", "terminalGrowthRatePct", "discountRateNpvPct", "targetIrrPct"] },
 ]
 
+const SECTION_TAB_BY_NAME: Record<string, TabType> = {
+  "Project information": "project",
+  "Project library inputs": "project",
+  "Macro assumptions": "macro",
+  "Macro library inputs": "macro",
+  Revenue: "revenue",
+  "Revenue library inputs": "revenue",
+  "Operating expenses": "opex",
+  "Opex library inputs": "opex",
+  "Capital expenditure": "capex",
+  "Capex library inputs": "capex",
+  "Debt & financing": "debt",
+  "Financing library inputs": "debt",
+  Tax: "tax",
+  "Tax library inputs": "tax",
+  "Working capital": "working-capital",
+  "Working capital library inputs": "working-capital",
+  Depreciation: "depreciation",
+  "Depreciation library inputs": "depreciation",
+  "Dividend policy": "dividend",
+  "Dividend library inputs": "dividend",
+  Valuation: "valuation",
+  "Valuation library inputs": "valuation",
+}
+
 const humanizeInputName = (name: string) =>
   name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").replace(/^./, (letter) => letter.toUpperCase())
 
@@ -160,8 +186,34 @@ function getIncompleteInputs(formData: FormData): IncompleteInput[] {
     if (!Number.isFinite(value) || value <= 0) missing.push({ section, label })
   }
 
-  if (Number(formData.equityPercentage) + Number(formData.debtPercentage) !== 100) {
+  const equityPercentage = Number(formData.equityPercentage)
+  const debtPercentage = Number(formData.debtPercentage)
+  if (
+    !Number.isFinite(equityPercentage)
+    || !Number.isFinite(debtPercentage)
+    || equityPercentage < 0
+    || debtPercentage < 0
+    || equityPercentage > 100
+    || debtPercentage > 100
+    || Math.abs(equityPercentage + debtPercentage - 100) > 0.001
+  ) {
     missing.push({ section: "Debt & financing", label: "Debt and equity percentages must total 100%" })
+  }
+  const drawdownTotal = [
+    formData.drawdownYear1,
+    formData.drawdownYear2,
+    formData.drawdownYear3,
+    formData.drawdownYear4 ?? 0,
+    formData.drawdownYear5 ?? 0,
+  ].reduce<number>((total, percentage) => total + Number(percentage ?? 0), 0)
+  if (!Number.isFinite(drawdownTotal) || Math.abs(drawdownTotal - 100) > 0.001) {
+    missing.push({ section: "Capital expenditure", label: "Construction drawdown percentages must total 100%" })
+  }
+  const preSalesPercentage = Number(formData.preSalesOffPlanPct ?? 0)
+  if (!Number.isFinite(preSalesPercentage) || preSalesPercentage < 0 || preSalesPercentage > 100) {
+    missing.push({ section: "Debt & financing", label: "Real Estate pre-sales must be between 0% and 100%" })
+  } else if (formData.industrySector !== "Real Estate" && preSalesPercentage !== 0) {
+    missing.push({ section: "Debt & financing", label: "Off-plan pre-sales are only supported for Real Estate projects" })
   }
 
   const solarP50Yield = formData.industryLibraryInputs[
@@ -175,17 +227,21 @@ function getIncompleteInputs(formData: FormData): IncompleteInput[] {
         missing.push({ section: "Revenue", label: `${productLabel}: ${humanizeInputName(field)}` })
       }
     }
+    const isPropertySale = Number(product.numberOfUnits ?? product.number_of_units ?? formData.numberOfUnits) > 0
+      && Number(product.salePricePerUnit ?? product.sale_price_per_unit ?? formData.salePricePerUnit) > 0
     const hasLibraryGeneration = Number(solarP50Yield) > 0 &&
-      product.unitOfMeasure.toLowerCase().startsWith("mwh")
-    if (!hasLibraryGeneration && (!Number.isFinite(product.year1SalesVolume) || product.year1SalesVolume <= 0)) {
+      String(product.unitOfMeasure ?? "").toLowerCase().startsWith("mwh")
+    if (!isPropertySale && !hasLibraryGeneration && (!Number.isFinite(product.year1SalesVolume) || product.year1SalesVolume <= 0)) {
       missing.push({ section: "Revenue", label: `${productLabel}: Sales volume / production` })
     }
-    if (!Number.isFinite(product.unitPriceYear1) || product.unitPriceYear1 <= 0) {
+    if (!isPropertySale && (!Number.isFinite(product.unitPriceYear1) || product.unitPriceYear1 <= 0)) {
       missing.push({ section: "Revenue", label: `${productLabel}: Unit price` })
     }
   }
 
+  const activeIndustryScope = `${formData.industrySector}:${formData.industrySubType}:`
   for (const [scope, values] of Object.entries(formData.industryLibraryInputs ?? {})) {
+    if (!scope.startsWith(activeIndustryScope)) continue
     const section = `${humanizeInputName(scope.split(":").at(-1) ?? "industry")} library inputs`
     const libraryFields = Object.entries(values).filter(([field]) =>
       !["sourceTier", "sourceReference", "sourceDate", "licence"].includes(field),
@@ -236,7 +292,11 @@ function getIncompleteInputCount(formData: FormData) {
     !OPTIONAL_FORM_FIELDS.has(field),
   )
   const revenueFieldCount = formData.revenueProducts.length * 6
-  const libraryFieldCount = Object.values(formData.industryLibraryInputs).reduce((count, values) => {
+  const activeIndustryScope = `${formData.industrySector}:${formData.industrySubType}:`
+  const activeLibraryInputs = Object.entries(formData.industryLibraryInputs)
+    .filter(([scope]) => scope.startsWith(activeIndustryScope))
+    .map(([, values]) => values)
+  const libraryFieldCount = activeLibraryInputs.reduce((count, values) => {
     const libraryValues = Object.entries(values).filter(([field]) =>
       !["sourceTier", "sourceReference", "sourceDate", "licence"].includes(field),
     )
@@ -248,9 +308,11 @@ function getIncompleteInputCount(formData: FormData) {
   const totalFields = regularFields.length + revenueFieldCount + libraryFieldCount
   return {
     missing,
-    percentage: totalFields
-      ? Math.max(0, Math.round(((totalFields - missing.length) / totalFields) * 100))
-      : 0,
+    percentage: missing.length === 0
+      ? 100
+      : totalFields
+        ? Math.max(0, Math.round(((totalFields - missing.length) / totalFields) * 100))
+        : 0,
   }
 }
 
@@ -330,6 +392,7 @@ interface FormData {
     numberOfUnits?: number
     number_of_units?: number
     rentPerUnit?: number
+    salePricePerUnit?: number
     occupancyRate?: number
     leaseEscalation?: number
     contractValue?: number
@@ -556,9 +619,169 @@ interface FormData {
 
 }
 
+type ApiRecord = Record<string, unknown>
+
+function asApiRecord(value: unknown): ApiRecord {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? value as ApiRecord
+    : {}
+}
+
+function getApiErrorMessage(value: unknown, fallback: string): string {
+  if (typeof value === "string" && value.trim()) return value
+  if (Array.isArray(value)) {
+    const messages = value
+      .map((item) => getApiErrorMessage(item, ""))
+      .filter(Boolean)
+    if (messages.length > 0) return messages.join("; ")
+  } else if (value !== null && typeof value === "object") {
+    const record = value as ApiRecord
+    for (const key of ["detail", "error", "message"]) {
+      const message = getApiErrorMessage(record[key], "")
+      if (message) return message
+    }
+    const fieldErrors = Object.entries(record)
+      .map(([field, errors]) => {
+        const message = getApiErrorMessage(errors, "")
+        return message ? `${humanizeInputName(field)}: ${message}` : ""
+      })
+      .filter(Boolean)
+    if (fieldErrors.length > 0) return fieldErrors.join("; ")
+  }
+  return fallback
+}
+
+function normalizeApiFormValue(value: unknown): unknown {
+  if (typeof value !== "string" || value.trim() === "") return value
+  const numericValue = Number(value)
+  return Number.isFinite(numericValue) ? numericValue : value
+}
+
+function mapApiSection(section: unknown, aliases: Record<string, string[]> = {}): ApiRecord {
+  const mapped: ApiRecord = {}
+  for (const [apiField, value] of Object.entries(asApiRecord(section))) {
+    const formValue = normalizeApiFormValue(value)
+    const formField = apiField.replace(/_([a-z0-9])/g, (_, character: string) => character.toUpperCase())
+    mapped[formField] = formValue
+    for (const alias of aliases[apiField] ?? []) mapped[alias] = formValue
+  }
+  return mapped
+}
+
+function scenarioInputsToFormData(scenario: ApiRecord): Partial<FormData> {
+  const mapped: ApiRecord = {
+    ...mapApiSection(scenario.project_info, {
+      phase_1_capacity: ["phase_1_capacity", "phaseICapacity"],
+      phase_2_capacity: ["phase_2_capacity", "phaseIiCapacity"],
+    }),
+    ...mapApiSection(scenario.macro_assumptions),
+    ...mapApiSection(scenario.operating_expenses, {
+      property_management_pct: ["property_management_pct", "propertyManagement"],
+      tam_cost: ["tam_cost", "turnAroundMaintenanceTamCost"],
+      tam_frequency_years: ["tam_frequency", "tamFrequency"],
+      raw_material_cost_per_unit: ["rawMaterialCostPerUnit"],
+      fuel_gas_cost_per_mmbtu: ["fuelGasCost"],
+      power_electricity_cost_annual: ["powerElectricityCost"],
+      water_gas_utilities_annual: ["waterGasUtilities"],
+      benefits_payroll_tax_pct: ["benefitsPayrollTax"],
+      regular_maintenance_pct_revenue: ["regularMaintenance"],
+      marketing_sales_pct_revenue: ["marketingSales"],
+      administrative_expenses_annual: ["administrativeExpenses"],
+      rent_facilities_annual: ["rentFacilities"],
+      technology_software_annual: ["technologySoftware"],
+      professional_fees_annual: ["professionalFees"],
+    }),
+    ...mapApiSection(scenario.capital_expenditure, {
+      land_cost: ["landValue"],
+      construction_building_cost: ["buildingCivilWorks"],
+      equipment_machinery_cost: ["plantMachineryEquipment"],
+      ffe_cost: ["ffeFurnitureFixtures"],
+      year_1_drawdown_pct: ["drawdownYear1"],
+      year_2_drawdown_pct: ["drawdownYear2"],
+      year_3_drawdown_pct: ["drawdownYear3"],
+      replacement_capex_pct_revenue: ["replacement_capex_pct_revenue", "replacementCapex"],
+      expansion_capex: ["expansion_capex", "expansionCapexIfApplicable"],
+    }),
+    ...mapApiSection(scenario.debt_financing, {
+      offplan_presales_percentage: ["preSalesOffPlanPct", "offPlanSalesPreSalesPct"],
+      grace_period_months: ["gracePeriodMonths", "gracePeriod"],
+      dsra_requirement_months: ["dsraRequirementMonths", "dsraRequirement"],
+    }),
+    ...mapApiSection(scenario.tax_assumptions, {
+      wht_dividends: ["whtDividends", "whtOnDividends"],
+      wht_interest: ["whtInterest", "whtOnInterest"],
+      wht_services: ["whtServices", "whtOnServices"],
+      wht_rent: ["whtRent", "whtOnRent"],
+      initial_allowance_pct: ["initialAllowance"],
+      tax_loss_carryforward_years: ["taxLossCarryforwardPeriod"],
+    }),
+    ...mapApiSection(scenario.working_capital, {
+      initial_wc_pct_year1_opex: ["initialWorkingCapital"],
+      wc_pct_revenue: ["workingCapitalAsPctOfRevenue"],
+      wc_funding_source: ["workingCapitalFunding"],
+      wc_reserve_account: ["wcReserveAccount"],
+    }),
+    ...mapApiSection(scenario.dividend_policy, {
+      preferred_dividend_rate_pct: ["preferredDividendRate"],
+      dividend_wht_pct: ["dividendWithholdingTax"],
+    }),
+    ...mapApiSection(scenario.exit_valuation, {
+      discount_rate_npv_pct: ["discountRateForNpv"],
+      target_irr_pct: ["targetIrr"],
+      target_equity_irr_pct: ["targetEquityIrr"],
+      target_project_irr_pct: ["targetProjectIrr"],
+      payback_period_target_years: ["paybackPeriodTarget"],
+      asset_sale_value: ["assetSaleValueIfApplicable"],
+      transaction_costs_pct: ["transactionCosts"],
+      valuation_method: ["valuationMethod"],
+    }),
+  }
+
+  const macro = asApiRecord(scenario.macro_assumptions)
+  const currency = String(macro.reporting_currency ?? "USD")
+  const currencySymbols: Record<string, string> = { USD: "$", NGN: "₦", EUR: "€" }
+  mapped.reportingCurrency = `${currency} (${currencySymbols[currency] ?? currency})`
+
+  const projectInfo = asApiRecord(scenario.project_info)
+  mapped.hoursInYear = Number(projectInfo.days_in_year ?? 365) * Number(projectInfo.hours_in_day ?? 24)
+
+  const revenueProducts = scenario.revenue_products
+  if (Array.isArray(revenueProducts)) {
+    mapped.revenueProducts = revenueProducts.map((product, index) => {
+      const values = mapApiSection(product)
+      return {
+        ...values,
+        productOrder: Number(values.productOrder ?? index + 1),
+        productName: String(values.productName ?? `Product ${index + 1}`),
+        unitOfMeasure: String(values.unitOfMeasure ?? ""),
+        year1SalesVolume: Number(values.year1SalesVolume ?? 0),
+        unitPriceYear1: Number(values.unitPriceYear1 ?? 0),
+        volumeGrowthRate: Number(values.volumeGrowthRate ?? 0),
+        priceEscalationRate: Number(values.priceEscalationRate ?? 0),
+      } as FormData["revenueProducts"][number]
+    })
+  }
+
+  const depreciationSchedules = scenario.depreciation_schedules
+  if (Array.isArray(depreciationSchedules)) {
+    mapped.assetClassDepreciation = depreciationSchedules
+  }
+
+  for (const field of ["share_buyback_provision", "dividend_reinvestment_option", "wc_reserve_account"]) {
+    const formField = field.replace(/_([a-z0-9])/g, (_, character: string) => character.toUpperCase())
+    const value = mapped[formField]
+    if (typeof value === "boolean") mapped[formField] = value ? "Yes" : "No"
+  }
+
+  return mapped as Partial<FormData>
+}
+
 
 export default function InputModelPage() {
   const token = useSelector(selectToken)
+  const requestedModelId = typeof window === "undefined"
+    ? null
+    : new URLSearchParams(window.location.search).get("modelId")
   const [activeTab, setActiveTab] = useState<TabType>("project")
   const [activeScenario, setActiveScenario] = useState<ScenarioType>("base")
   const [inputMode, setInputMode] = useState<"essential" | "standard" | "expert">("standard")
@@ -578,11 +801,15 @@ export default function InputModelPage() {
   // Model and scenario IDs
   const [modelId, setModelId] = useState<number | null>(null)
   const [scenarioId, setScenarioId] = useState<number | null>(null)
+  const [isLoadingExistingModel, setIsLoadingExistingModel] = useState(false)
+  const [existingModelLoadError, setExistingModelLoadError] = useState<string | null>(null)
+  const [hasCalculationResults, setHasCalculationResults] = useState(false)
 
   // Progress tracking
   const [completionPercentage, setCompletionPercentage] = useState(0)
   const [lastSaved, setLastSaved] = useState<Date | null>(null)
   const [calcStep, setCalcStep] = useState<number>(-1)  // -1 = idle
+  const [showInputValidationErrors, setShowInputValidationErrors] = useState(false)
 
   const { toast } = useToast()
 
@@ -592,7 +819,7 @@ export default function InputModelPage() {
     projectName: "New Financial Model",
     projectLocation: "",
     industrySector: "Manufacturing",
-    industrySubType: "Food & Beverage",
+    industrySubType: "Fertilizer",
     industryCustomName: "",
     industryLibraryInputs: {},
     projectType: "Greenfield",
@@ -604,12 +831,12 @@ export default function InputModelPage() {
     hoursInYear: 8760,
     operationsStartDate: "2029-07-01",
     operationsDurationYears: 10,
-    totalCapacity: 100000,
+    totalCapacity: 0,
     capacityUnit: "tons",
     maximumPlantAvailability: 90,
     availabilityDuringTam: 80,
     commissioningAvailability: 60,
-    factoryCapacityMultiplier: 0,
+    factoryCapacityMultiplier: 1,
     // Macro Assumptions
     reportingCurrency: "USD ($)",
     fxSource: "Manual",
@@ -632,36 +859,47 @@ export default function InputModelPage() {
       productOrder: 1,
       productName: "Product 1",
       unitOfMeasure: "tons",
-      year1SalesVolume: 500000,
-      unitPriceYear1: 120,
-      volumeGrowthRate: 5.0,
-      priceEscalationRate: 2.5
+      year1SalesVolume: 0,
+      unitPriceYear1: 0,
+      volumeGrowthRate: 0,
+      priceEscalationRate: 0
     }],
 
     // Operating Expenses
-    totalHeadcount: 100,
-    averageAnnualSalary: 45000,
-    salaryEscalationRate: 5.0,
-    benefitsPayrollTaxPct: 25,
-    powerElectricityCostAnnual: 300000,
-    utilitiesEscalationRate: 4.0,
-    regularMaintenancePctRevenue: 2.5,
-    insuranceAnnual: 200000,
-    marketingSalesPctRevenue: 8.0,
+    totalHeadcount: 0,
+    averageAnnualSalary: 0,
+    salaryEscalationRate: 0,
+    benefitsPayrollTaxPct: 0,
+    benefitsPayrollTax: 0,
+    powerElectricityCostAnnual: 0,
+    powerElectricityCost: 0,
+    waterGasUtilitiesAnnual: 0,
+    waterGasUtilities: 0,
+    utilitiesEscalationRate: 0,
+    regularMaintenancePctRevenue: 0,
+    regularMaintenance: 0,
+    insuranceAnnual: 0,
+    marketingSalesPctRevenue: 0,
+    marketingSales: 0,
 
     // Capital Expenditure
-    landCost: 13711180,
-    constructionBuildingCost: 109626400,
-    equipmentMachineryCost: 20554950,
-    ffeCost: 6851650,
-    contingencyPct: 4.0,
-    professionalFeesPct: 5.0,
-    permitsApprovalsPct: 1.0,
-    vatOnConstructionPct: 7.5,
+    landCost: 0,
+    constructionBuildingCost: 0,
+    equipmentMachineryCost: 0,
+    ffeCost: 0,
+    contingencyPct: 0,
+    professionalFeesPct: 0,
+    permitsApprovalsPct: 0,
+    vatOnConstructionPct: 0,
+    drawdownYear1: 0,
+    drawdownYear2: 0,
+    drawdownYear3: 0,
+    drawdownYear4: 0,
+    drawdownYear5: 0,
 
     // Debt Financing
-    equityPercentage: 23.9,
-    debtPercentage: 43.0,
+    equityPercentage: 0,
+    debtPercentage: 0,
     baseRateType: "SOFR",
     baseRateValue: 5.0,
     interestMarginSpread: 3.5,
@@ -694,11 +932,14 @@ export default function InputModelPage() {
     longtermTargetInflation: 9.0,
     revenueOpexEscalationUsd: 2.5,
     contingencyBuffer: 4.0,
-    waterGasUtilitiesAnnual: 100000,
-    administrativeExpensesAnnual: 150000,
-    rentFacilitiesAnnual: 120000,
-    technologySoftwareAnnual: 50000,
-    professionalFeesAnnual: 75000,
+    administrativeExpensesAnnual: 0,
+    administrativeExpenses: 0,
+    rentFacilitiesAnnual: 0,
+    rentFacilities: 0,
+    technologySoftwareAnnual: 0,
+    technologySoftware: 0,
+    professionalFeesAnnual: 0,
+    professionalFees: 0,
     payablesDaysDpo2: 30,
     minimumCashBalance: 1000000,
   })
@@ -708,8 +949,18 @@ export default function InputModelPage() {
     setCompletionPercentage(getIncompleteInputCount(formData).percentage)
   }, [formData])
 
+  useEffect(() => {
+    if (showInputValidationErrors) {
+      document.getElementById("input-validation-summary")?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      })
+    }
+  }, [showInputValidationErrors])
+
   // Update form data handler
   const updateFormData = (field: string, value: any) => {
+    setHasCalculationResults(false)
     setFormData(prev => {
       const next = { ...prev, [field]: value }
       if (field === "daysInYear" || field === "hoursInDay") {
@@ -771,6 +1022,7 @@ export default function InputModelPage() {
 
   // Update nested form data (for revenue products)
   const updateRevenueProduct = (index: number, field: string, value: any) => {
+    setHasCalculationResults(false)
     setFormData(prev => ({
       ...prev,
       revenueProducts: prev.revenueProducts.map((product, i) =>
@@ -790,6 +1042,7 @@ export default function InputModelPage() {
       return
     }
 
+    setHasCalculationResults(false)
     setFormData(prev => ({
       ...prev,
       revenueProducts: [...prev.revenueProducts, {
@@ -815,6 +1068,7 @@ export default function InputModelPage() {
       return
     }
 
+    setHasCalculationResults(false)
     setFormData(prev => ({
       ...prev,
       revenueProducts: prev.revenueProducts.filter((_, i) => i !== index)
@@ -828,6 +1082,101 @@ export default function InputModelPage() {
     if (typeof token === 'object' && token.access) return token.access;
     return '';
   }
+
+  useEffect(() => {
+    const parsedModelId = Number(requestedModelId)
+    if (!requestedModelId) {
+      setModelId(null)
+      setScenarioId(null)
+      setIsLoadingExistingModel(false)
+      setExistingModelLoadError(null)
+      setHasCalculationResults(false)
+      return
+    }
+    setModelId(null)
+    setScenarioId(null)
+    if (!Number.isSafeInteger(parsedModelId) || parsedModelId <= 0) {
+      setIsLoadingExistingModel(false)
+      setExistingModelLoadError("The model link contains an invalid model ID.")
+      return
+    }
+    if (!token) {
+      setIsLoadingExistingModel(false)
+      setExistingModelLoadError(null)
+      return
+    }
+
+    const authToken = typeof token === "string" ? token : token.access
+    if (!authToken) return
+
+    let isActive = true
+    const loadExistingModel = async () => {
+      setIsLoadingExistingModel(true)
+      setExistingModelLoadError(null)
+      try {
+        const modelResponse = await fetch(`${API_BASE_URL}/models/${parsedModelId}/`, {
+          headers: { Authorization: `JWT ${authToken}` },
+        })
+        const modelData = asApiRecord(await modelResponse.json().catch(() => ({})))
+        if (!modelResponse.ok) {
+          throw new Error(String(modelData.detail ?? modelData.error ?? "Could not load this model."))
+        }
+
+        const scenarios = Array.isArray(modelData.scenarios) ? modelData.scenarios : []
+        const selectedScenario = scenarios
+          .map(asApiRecord)
+          .find(scenario => scenario.scenario_type === "base") ?? scenarios.map(asApiRecord)[0]
+        const selectedScenarioId = Number(asApiRecord(selectedScenario).id)
+        if (!Number.isSafeInteger(selectedScenarioId) || selectedScenarioId <= 0) {
+          throw new Error("This model has no scenario to edit.")
+        }
+
+        const scenarioResponse = await fetch(`${API_BASE_URL}/scenarios/${selectedScenarioId}/`, {
+          headers: { Authorization: `JWT ${authToken}` },
+        })
+        const scenarioData = asApiRecord(await scenarioResponse.json().catch(() => ({})))
+        if (!scenarioResponse.ok) {
+          throw new Error(String(scenarioData.detail ?? scenarioData.error ?? "Could not load the saved model inputs."))
+        }
+
+        if (!isActive) return
+
+        const supportedProjectTypes = [
+          "manufacturing", "real_estate", "energy", "oil_gas", "healthcare",
+          "technology", "agriculture", "infrastructure", "general",
+        ] as const
+        if (
+          typeof modelData.project_type === "string"
+          && supportedProjectTypes.some(projectTypeOption => projectTypeOption === modelData.project_type)
+        ) {
+          setProjectType(modelData.project_type as typeof supportedProjectTypes[number])
+        }
+        setFormData(previous => ({
+          ...previous,
+          ...scenarioInputsToFormData(scenarioData),
+          projectName: String(modelData.name ?? previous.projectName),
+        }))
+        setModelId(parsedModelId)
+        setScenarioId(selectedScenarioId)
+        if (["base", "upside", "downside"].includes(String(scenarioData.scenario_type))) {
+          setActiveScenario(scenarioData.scenario_type as ScenarioType)
+        }
+        setHasCalculationResults(scenarioData.has_calculated_results === true)
+      } catch (error) {
+        if (!isActive) return
+        const message = error instanceof Error ? error.message : "Could not load the saved model inputs."
+        setExistingModelLoadError(message)
+        sonnerToast.error("Model inputs could not be loaded", { description: message })
+      } finally {
+        if (isActive) setIsLoadingExistingModel(false)
+      }
+    }
+
+    void loadExistingModel()
+    return () => {
+      isActive = false
+    }
+  }, [token, requestedModelId])
 
   const fetchOandaRate = async () => {
     const quote = formData.reportingCurrency.split(" ")[0]
@@ -855,6 +1204,9 @@ export default function InputModelPage() {
 
   // Transform form data to API format
     const transformToAPIFormat = () => {
+      const solarP50Yield = formData.industryLibraryInputs[
+        `${formData.industrySector}:${formData.industrySubType}:project`
+      ]?.p50Yield
     return {
       project_info: {
         project_name: formData.projectName,
@@ -908,7 +1260,13 @@ export default function InputModelPage() {
         revenue_model_type: product.revenueModelType || 'Volume × Price',
         unit_of_measure: product.unitOfMeasure,
         currency: product.currency || formData.reportingCurrency || 'USD ($)',
-        year_1_sales_volume: product.year1SalesVolume,
+        year_1_sales_volume:
+          formData.industrySector === "Energy & Power"
+          && formData.industrySubType === "Solar"
+          && product.unitOfMeasure.toLowerCase().startsWith("mwh")
+          && Number(solarP50Yield) > 0
+            ? Number(solarP50Yield)
+            : product.year1SalesVolume,
         unit_price_year_1: product.unitPriceYear1,
         volume_growth_rate: product.volumeGrowthRate,
         price_escalation_rate: product.priceEscalationRate,
@@ -933,27 +1291,26 @@ export default function InputModelPage() {
         revenue_rampup_months: product.revenue_rampup_months ?? formData.revenueRampUpPeriod,
         seasonal_adjustment_factor: product.seasonal_adjustment_factor ?? formData.seasonalAdjustmentFactor ?? 1.0,
         sales_absorption_period_months: product.sales_absorption_period_months ?? formData.salesAbsorptionPeriod,
-        presales_offplan_percentage: product.presales_offplan_percentage ?? formData.preSalesOffPlanPct ?? formData.offPlanSalesPreSalesPct,
         custom_parameters: product.customParameters ?? []
       })),
       operating_expenses: {
         total_headcount: formData.totalHeadcount,
         average_annual_salary: formData.averageAnnualSalary,
         salary_escalation_rate: formData.salaryEscalationRate,
-        benefits_payroll_tax_pct: formData.benefitsPayrollTaxPct ?? formData.benefitsPayrollTax,
-        power_electricity_cost_annual: formData.powerElectricityCostAnnual ?? formData.powerElectricityCost,
-        water_gas_utilities_annual: formData.waterGasUtilitiesAnnual ?? formData.waterGasUtilities ?? 100000,
+        benefits_payroll_tax_pct: formData.benefitsPayrollTax ?? formData.benefitsPayrollTaxPct,
+        power_electricity_cost_annual: formData.powerElectricityCost ?? formData.powerElectricityCostAnnual,
+        water_gas_utilities_annual: formData.waterGasUtilities ?? formData.waterGasUtilitiesAnnual,
         utilities_escalation_rate: formData.utilitiesEscalationRate,
         property_management_pct: formData.property_management_pct ?? formData.propertyManagement,
-        regular_maintenance_pct_revenue: formData.regularMaintenancePctRevenue ?? formData.regularMaintenance,
+        regular_maintenance_pct_revenue: formData.regularMaintenance ?? formData.regularMaintenancePctRevenue,
         insurance_annual: formData.insuranceAnnual,
         tam_cost: formData.turnAroundMaintenanceTamCost ?? formData.tam_cost,
         tam_frequency_years: formData.tamFrequency ?? formData.tam_frequency,
-        marketing_sales_pct_revenue: formData.marketingSalesPctRevenue ?? formData.marketingSales,
-        administrative_expenses_annual: formData.administrativeExpensesAnnual ?? formData.administrativeExpenses ?? 150000,
-        rent_facilities_annual: formData.rentFacilitiesAnnual ?? formData.rentFacilities ?? 120000,
-        technology_software_annual: formData.technologySoftwareAnnual ?? formData.technologySoftware ?? 50000,
-        professional_fees_annual: formData.professionalFeesAnnual ?? formData.professionalFees ?? 75000,
+        marketing_sales_pct_revenue: formData.marketingSales ?? formData.marketingSalesPctRevenue,
+        administrative_expenses_annual: formData.administrativeExpenses ?? formData.administrativeExpensesAnnual,
+        rent_facilities_annual: formData.rentFacilities ?? formData.rentFacilitiesAnnual,
+        technology_software_annual: formData.technologySoftware ?? formData.technologySoftwareAnnual,
+        professional_fees_annual: formData.professionalFees ?? formData.professionalFeesAnnual,
         payables_days_dpo: formData.payablesDaysDpo,
         custom_opex_items: formData.customOpexItems ?? [],
         custom_parameters_opex: formData.customParametersOpex ?? [],
@@ -965,10 +1322,10 @@ export default function InputModelPage() {
           }, {})
       },
       capital_expenditure: {
-        land_cost: formData.landCost ?? formData.landValue,
-        construction_building_cost: formData.constructionBuildingCost ?? formData.buildingCivilWorks,
-        equipment_machinery_cost: formData.equipmentMachineryCost ?? formData.plantMachineryEquipment,
-        ffe_cost: formData.ffeCost ?? formData.ffeFurnitureFixtures,
+        land_cost: formData.landValue ?? formData.landCost,
+        construction_building_cost: formData.buildingCivilWorks ?? formData.constructionBuildingCost,
+        equipment_machinery_cost: formData.plantMachineryEquipment ?? formData.equipmentMachineryCost,
+        ffe_cost: formData.ffeFurnitureFixtures ?? formData.ffeCost,
         vehicles_it_equipment: formData.vehiclesItEquipment,
         project_contingency: formData.projectContingency,
         pre_operating_expenses: formData.preOperatingExpenses,
@@ -983,9 +1340,9 @@ export default function InputModelPage() {
         vat_on_construction_pct: formData.vatOnConstructionPct ?? formData.vatOnConstruction,
         capitalize_interest: formData.capitalizeInterestDuringConstruction ?? true,
         construction_loan_interest_rate: formData.constructionLoanInterestRate ?? 8.5,
-        year_1_drawdown_pct: formData.drawdownYear1 ?? 60,
-        year_2_drawdown_pct: formData.drawdownYear2 ?? 30,
-        year_3_drawdown_pct: formData.drawdownYear3 ?? 10,
+        year_1_drawdown_pct: formData.drawdownYear1 ?? 0,
+        year_2_drawdown_pct: formData.drawdownYear2 ?? 0,
+        year_3_drawdown_pct: formData.drawdownYear3 ?? 0,
         year_4_drawdown_pct: formData.drawdownYear4 ?? 0,
         year_5_drawdown_pct: formData.drawdownYear5 ?? 0,
         replacement_capex_pct_revenue: formData.replacement_capex_pct_revenue ?? formData.replacementCapex ?? 3.0,
@@ -996,7 +1353,9 @@ export default function InputModelPage() {
       debt_financing: {
         equity_percentage: formData.equityPercentage,
         debt_percentage: formData.debtPercentage,
-        offplan_presales_percentage: formData.preSalesOffPlanPct ?? formData.offPlanSalesPreSalesPct ?? null,
+        offplan_presales_percentage: formData.industrySector === "Real Estate"
+          ? formData.preSalesOffPlanPct ?? null
+          : null,
         interest_rate_type: formData.interestRateType || "Floating",
         base_rate_type: formData.baseRateType,
         base_rate_value: formData.baseRateValue,
@@ -1120,81 +1479,50 @@ export default function InputModelPage() {
 
   // Generate Model (#6 — step-by-step progress)
   const handleGenerateModel = async () => {
+    if (isLoadingExistingModel || existingModelLoadError) {
+      sonnerToast.error("Model is not ready to generate", {
+        description: existingModelLoadError ?? "Wait for the saved model inputs to finish loading.",
+      })
+      return
+    }
+    if (
+      typeof window !== "undefined"
+      && new URLSearchParams(window.location.search).has("modelId")
+      && !modelId
+    ) {
+      sonnerToast.error("Saved model is still loading", {
+        description: "Wait for the existing model inputs to load before generating.",
+      })
+      return
+    }
+
     const incomplete = getIncompleteInputCount(formData)
-    if (incomplete.percentage < 100 || incomplete.missing.length > 0) {
+    if (incomplete.missing.length > 0) {
+      setShowInputValidationErrors(true)
       const grouped = incomplete.missing.reduce<Record<string, string[]>>((groups, input) => {
         groups[input.section] = [...(groups[input.section] ?? []), input.label]
         return groups
       }, {})
-      const sectionTabs: Record<string, TabType> = {
-        "Project information": "project",
-        "Project library inputs": "project",
-        "Macro assumptions": "macro",
-        "Macro library inputs": "macro",
-        Revenue: "revenue",
-        "Revenue library inputs": "revenue",
-        "Operating expenses": "opex",
-        "Opex library inputs": "opex",
-        "Capital expenditure": "capex",
-        "Capex library inputs": "capex",
-        "Debt & financing": "debt",
-        "Financing library inputs": "debt",
-        Tax: "tax",
-        "Tax library inputs": "tax",
-        "Working capital": "working-capital",
-        "Working capital library inputs": "working-capital",
-        Depreciation: "depreciation",
-        "Depreciation library inputs": "depreciation",
-        "Dividend policy": "dividend",
-        "Dividend library inputs": "dividend",
-        Valuation: "valuation",
-        "Valuation library inputs": "valuation",
-      }
       const sections = Object.entries(grouped)
-      const firstSectionTab = sectionTabs[sections[0]?.[0]]
-      const visibleSections = sections.slice(0, 5)
-      const visibleCount = visibleSections.reduce((count, [, fields]) => count + Math.min(fields.length, 3), 0)
-      const omittedCount = Math.max(0, incomplete.missing.length - visibleCount)
 
       sonnerToast.error("Complete your model inputs", {
         description: (
-          <div className="mt-1 max-h-64 space-y-3 overflow-y-auto pr-1 text-left">
+          <div className="mt-1 max-h-96 space-y-3 overflow-y-auto pr-1 text-left">
             <p className="text-xs text-muted-foreground">
               {incomplete.percentage}% complete · {incomplete.missing.length} item{incomplete.missing.length === 1 ? "" : "s"} need attention before generation.
             </p>
-            {visibleSections.map(([section, fields]) => (
+            {sections.map(([section, fields]) => (
               <div key={section}>
                 <p className="mb-1 text-xs font-semibold text-foreground">{section}</p>
                 <ul className="space-y-1">
-                  {fields.slice(0, 3).map((field, index) => (
+                  {fields.map((field, index) => (
                     <li key={`${section}-${field}-${index}`} className="text-xs leading-relaxed text-muted-foreground">
-                      • {field}
+                      {field}
                     </li>
                   ))}
-                  {fields.length > 3 && (
-                    <li className="text-xs text-muted-foreground">+ {fields.length - 3} more</li>
-                  )}
                 </ul>
               </div>
             ))}
-            {omittedCount > 0 && (
-              <p className="text-xs font-medium text-muted-foreground">
-                And {omittedCount} more item{omittedCount === 1 ? "" : "s"} in the remaining sections.
-              </p>
-            )}
-            {firstSectionTab && (
-              <button
-                type="button"
-                className="mt-1 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-                onClick={() => {
-                  sonnerToast.dismiss()
-                  setActiveTab(firstSectionTab)
-                  document.getElementById("input-form-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" })
-                }}
-              >
-                Go to {sections[0][0]}
-              </button>
-            )}
           </div>
         ),
         duration: 12000,
@@ -1202,6 +1530,7 @@ export default function InputModelPage() {
       return
     }
 
+    setShowInputValidationErrors(false)
     if (!Number.isFinite(Number(formData.exchangeRate)) || Number(formData.exchangeRate) <= 0) {
       sonnerToast.error("Exchange rate required", {
         description: "Enter a positive manual rate or fetch one from OANDA before generating the model.",
@@ -1210,6 +1539,7 @@ export default function InputModelPage() {
     }
 
     setIsGenerating(true)
+    setHasCalculationResults(false)
     setCalcStep(0)
     setIsCreatedDialogOpen(false)
     setCreatedModelId(null)
@@ -1243,7 +1573,7 @@ export default function InputModelPage() {
 
         if (!createModelResponse.ok) {
           const errorData = await createModelResponse.json().catch(() => ({}));
-          throw new Error(errorData.detail || errorData.error || JSON.stringify(errorData) || 'Failed to create model');
+          throw new Error(getApiErrorMessage(errorData, "Failed to create model."));
         }
 
         const modelData = await createModelResponse.json()
@@ -1277,8 +1607,7 @@ export default function InputModelPage() {
         
         if (!updateModelResponse.ok) {
           const errorData = await updateModelResponse.json().catch(() => ({}))
-          const detail = errorData.detail || errorData.error || "Failed to update financial model metadata."
-          throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail))
+          throw new Error(getApiErrorMessage(errorData, "Failed to update financial model metadata."))
         }
       }
 
@@ -1310,10 +1639,7 @@ export default function InputModelPage() {
 
       if (!saveResponse.ok) {
         const errorData = await saveResponse.json().catch(() => ({}))
-        const detail = errorData.detail || errorData.error || errorData
-        throw new Error(
-          typeof detail === "string" ? detail : JSON.stringify(detail) || "Failed to save scenario data"
-        )
+        throw new Error(getApiErrorMessage(errorData, "Failed to save scenario data."))
       }
       scenarioInputsSaved = true
       const savedScenario = await saveResponse.json()
@@ -1350,8 +1676,7 @@ export default function InputModelPage() {
 
       const result = await calculateResponse.json().catch(() => ({}))
       if (!calculateResponse.ok) {
-        const detail = result.detail || result.error || result.message || "Failed to calculate the model."
-        throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail))
+        throw new Error(getApiErrorMessage(result, "Failed to calculate the model."))
       }
 
       // Keep the generated model accessible even when one or more scenario calculations need attention.
@@ -1368,6 +1693,9 @@ export default function InputModelPage() {
       await advanceStep(11)
       setCreatedModelId(currentModelId)
       setGenerationWarnings(calculationErrors.length > 0 ? calculationErrors : failedSteps)
+      setHasCalculationResults(
+        result?.status === "success" && calculationErrors.length === 0 && failedSteps.length === 0,
+      )
       setIsCreatedDialogOpen(true)
 
     } catch (error) {
@@ -1421,7 +1749,7 @@ export default function InputModelPage() {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.detail || errorData.error || JSON.stringify(errorData) || 'Failed to create template');
+        throw new Error(getApiErrorMessage(errorData, "Failed to create template."));
       }
 
       toast({
@@ -1450,10 +1778,10 @@ export default function InputModelPage() {
 
   // Export to Excel
   const handleExportExcel = async () => {
-    if (!scenarioId) {
+    if (!scenarioId || !hasCalculationResults) {
       toast({
-        title: "No model to export",
-        description: "Please generate a model first before exporting.",
+        title: "No calculated model to export",
+        description: "Run a successful calculation before exporting this scenario.",
         variant: "destructive"
       })
       return
@@ -1473,7 +1801,8 @@ export default function InputModelPage() {
       )
 
       if (!response.ok) {
-        throw new Error('Failed to export to Excel')
+        const errorData = await response.json().catch(() => ({}))
+        throw new Error(getApiErrorMessage(errorData, "Failed to export to Excel."))
       }
 
       // Download the file
@@ -1513,10 +1842,10 @@ export default function InputModelPage() {
 
   // Export to PDF
   const handleExportPdf = async () => {
-    if (!scenarioId) {
+    if (!scenarioId || !hasCalculationResults) {
       toast({
-        title: "No model to export",
-        description: "Please generate a model first before exporting.",
+        title: "No calculated model to export",
+        description: "Run a successful calculation before exporting this scenario.",
         variant: "destructive"
       })
       return
@@ -1536,7 +1865,8 @@ export default function InputModelPage() {
       )
 
       if (!response.ok) {
-        throw new Error('Failed to export to PDF')
+        const errorData = await response.json().catch(() => ({}))
+        throw new Error(getApiErrorMessage(errorData, "Failed to export to PDF."))
       }
 
       // Download the file
@@ -1576,6 +1906,28 @@ export default function InputModelPage() {
 
   // Save Draft
   const handleSaveDraft = async () => {
+    if (isLoadingExistingModel || existingModelLoadError) {
+      toast({
+        title: "Model is not ready to save",
+        description: existingModelLoadError ?? "Wait for the saved model inputs to finish loading.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    if (
+      typeof window !== "undefined"
+      && new URLSearchParams(window.location.search).has("modelId")
+      && !modelId
+    ) {
+      toast({
+        title: "Saved model is still loading",
+        description: "Wait for the existing model inputs to load before saving.",
+        variant: "destructive",
+      })
+      return
+    }
+
     setIsSavingDraft(true)
 
     try {
@@ -1598,7 +1950,7 @@ export default function InputModelPage() {
 
         if (!createResponse.ok) {
           const errorData = await createResponse.json().catch(() => ({}));
-          throw new Error(errorData.detail || errorData.error || JSON.stringify(errorData) || 'Failed to create model');
+          throw new Error(getApiErrorMessage(errorData, "Failed to create model."));
         }
 
         const modelData = await createResponse.json()
@@ -1622,7 +1974,7 @@ export default function InputModelPage() {
         
         if (!updateModelResponse.ok) {
           const errorData = await updateModelResponse.json().catch(() => ({}))
-          throw new Error(errorData.detail || JSON.stringify(errorData) || "Failed to update model metadata.")
+          throw new Error(getApiErrorMessage(errorData, "Failed to update model metadata."))
         }
       }
 
@@ -1647,10 +1999,11 @@ export default function InputModelPage() {
       })
       if (!saveResponse.ok) {
         const errorData = await saveResponse.json().catch(() => ({}))
-        throw new Error(errorData.detail || JSON.stringify(errorData) || "Failed to save scenario data.")
+        throw new Error(getApiErrorMessage(errorData, "Failed to save scenario data."))
       }
 
       setLastSaved(new Date())
+      setHasCalculationResults(false)
 
       toast({
         title: "💾 Draft Saved",
@@ -1711,6 +2064,12 @@ export default function InputModelPage() {
     { id: "upside" as ScenarioType, label: "Upside", icon: TrendingUp },
     { id: "downside" as ScenarioType, label: "Downside", icon: TrendingDown },
   ]
+
+  const inputValidationIssues = showInputValidationErrors ? getIncompleteInputs(formData) : []
+  const groupedInputValidationIssues = inputValidationIssues.reduce<Record<string, string[]>>((groups, issue) => {
+    groups[issue.section] = [...(groups[issue.section] ?? []), issue.label]
+    return groups
+  }, {})
 
   console.log("Token: ", token)
 
@@ -1877,6 +2236,52 @@ export default function InputModelPage() {
             </div>
           </Card>
 
+          {inputValidationIssues.length > 0 && (
+            <Alert id="input-validation-summary" variant="destructive" className="items-start">
+              <AlertCircle aria-hidden="true" />
+              <div className="min-w-0">
+                <AlertTitle>
+                  {inputValidationIssues.length} required input{inputValidationIssues.length === 1 ? "" : "s"} need attention
+                </AlertTitle>
+                <AlertDescription>
+                  <p>Every missing or invalid required field is listed below. Correct these inputs before generating the model.</p>
+                  <div className="mt-3 max-h-[60vh] space-y-4 overflow-y-auto pr-2">
+                    {Object.entries(groupedInputValidationIssues).map(([section, issues]) => {
+                      const sectionTab = SECTION_TAB_BY_NAME[section]
+                      return (
+                        <section key={section} className="space-y-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3 className="font-semibold">{section}</h3>
+                            {sectionTab && (
+                              <button
+                                type="button"
+                                className="text-xs font-medium underline underline-offset-2"
+                                onClick={() => {
+                                  setActiveTab(sectionTab)
+                                  document.getElementById("input-form-tabs")?.scrollIntoView({
+                                    behavior: "smooth",
+                                    block: "start",
+                                  })
+                                }}
+                              >
+                                Go to section
+                              </button>
+                            )}
+                          </div>
+                          <ul className="list-disc space-y-1 pl-5">
+                            {issues.map((issue, index) => (
+                              <li key={`${section}-${issue}-${index}`}>{issue}</li>
+                            ))}
+                          </ul>
+                        </section>
+                      )
+                    })}
+                  </div>
+                </AlertDescription>
+              </div>
+            </Alert>
+          )}
+
           {/* Form Content */}
           <AnimatePresence mode="wait">
             <motion.div
@@ -2024,7 +2429,7 @@ export default function InputModelPage() {
                   variant="outline"
                   className="w-full gap-1.5 text-xs sm:w-auto sm:gap-2 sm:text-sm h-9 sm:flex-none"
                   onClick={handleExportExcel}
-                  disabled={isExporting || !scenarioId}
+                  disabled={isExporting || !scenarioId || !hasCalculationResults}
                 >
                   {isExporting ? (
                     <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" />
@@ -2037,7 +2442,7 @@ export default function InputModelPage() {
                   variant="outline"
                   className="w-full gap-1.5 text-xs sm:w-auto sm:gap-2 sm:text-sm h-9 sm:flex-none"
                   onClick={handleExportPdf}
-                  disabled={isExportingPdf || !scenarioId}
+                  disabled={isExportingPdf || !scenarioId || !hasCalculationResults}
                 >
                   {isExportingPdf ? (
                     <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" />
@@ -2065,7 +2470,7 @@ export default function InputModelPage() {
                   variant="outline"
                   className="w-full gap-1.5 text-xs sm:w-auto sm:gap-2 sm:text-sm h-9 sm:flex-none"
                   onClick={handleSaveDraft}
-                  disabled={isSavingDraft}
+                  disabled={isSavingDraft || isLoadingExistingModel}
                 >
                   {isSavingDraft ? (
                     <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" />
@@ -2077,7 +2482,7 @@ export default function InputModelPage() {
                 <Button
                   className="w-full gap-1.5 text-xs sm:w-auto sm:gap-2 sm:text-sm h-9 sm:flex-none"
                   onClick={handleGenerateModel}
-                  disabled={isGenerating}
+                  disabled={isGenerating || isLoadingExistingModel}
                 >
                   {isGenerating ? (
                     <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" />
@@ -2276,12 +2681,12 @@ function ProjectForm({
           {`${formData?.industrySubType || formData?.industrySector} ${industryCopy.timelinePhaseLabel} & Operating Timeline`}
         </h4>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <InputField label="Project Commencement Date" type="date" value={formData?.projectCommencementDate} tooltip="The date project planning and administrative activities begin." onChange={(value) => updateFormData('projectCommencementDate', value)} defaultValue="2026-07-01" />
-          <InputField label={`${industryCopy.timelinePhaseLabel} Start Date`} type="date" value={formData?.constructionStartDate} tooltip={`The date ${industryCopy.timelinePhaseLabel.toLowerCase()} activities are expected to start.`} onChange={(value) => updateFormData('constructionStartDate', value)} defaultValue="2026-07-01" />
-          <InputField label={`${industryCopy.timelinePhaseLabel} Duration`} type="number" value={formData?.constructionDurationMonths} onChange={(value) => updateFormData('constructionDurationMonths', value === "" ? "" : Number(value))} suffix="months" defaultValue="36" tooltip={`Total time allocated for ${industryCopy.timelinePhaseLabel.toLowerCase()}.`} />
-          <InputField label={`${industryCopy.timelinePhaseLabel} Completion Date`} type="date" value={formData?.constructionEndDate} tooltip={`The calculated date when ${industryCopy.timelinePhaseLabel.toLowerCase()} completes.`} onChange={(value) => updateFormData('constructionEndDate', value)} defaultValue="2029-07-01" calculated />
-          <InputField label="Operations Start Date" type="date" value={formData?.operationsStartDate} tooltip="Automatically set to the construction end date." defaultValue="2029-07-01" calculated />
-          <InputField label="Operations Duration" type="number" value={formData?.operationsDurationYears} suffix="years" onChange={(value) => updateFormData('operationsDurationYears', value === "" ? "" : Number(value))} defaultValue="25" tooltip="The total operational life span of the project used for the model." />
+          <InputField label="Project Commencement Date" type="date" value={formData?.projectCommencementDate ?? ""} tooltip="The date project planning and administrative activities begin." onChange={(value) => updateFormData('projectCommencementDate', value)} />
+          <InputField label={`${industryCopy.timelinePhaseLabel} Start Date`} type="date" value={formData?.constructionStartDate ?? ""} tooltip={`The date ${industryCopy.timelinePhaseLabel.toLowerCase()} activities are expected to start.`} onChange={(value) => updateFormData('constructionStartDate', value)} />
+          <InputField label={`${industryCopy.timelinePhaseLabel} Duration`} type="number" value={formData?.constructionDurationMonths ?? ""} onChange={(value) => updateFormData('constructionDurationMonths', value === "" ? "" : Number(value))} suffix="months" tooltip={`Total time allocated for ${industryCopy.timelinePhaseLabel.toLowerCase()}.`} />
+          <InputField label={`${industryCopy.timelinePhaseLabel} Completion Date`} type="date" value={formData?.constructionEndDate ?? ""} tooltip={`The calculated date when ${industryCopy.timelinePhaseLabel.toLowerCase()} completes.`} onChange={(value) => updateFormData('constructionEndDate', value)} calculated />
+          <InputField label="Operations Start Date" type="date" value={formData?.operationsStartDate ?? ""} tooltip="Automatically set to the construction end date." calculated />
+          <InputField label="Operations Duration" type="number" value={formData?.operationsDurationYears ?? ""} suffix="years" onChange={(value) => updateFormData('operationsDurationYears', value === "" ? "" : Number(value))} tooltip="The total operational life span of the project used for the model." />
         </div>
       </div>
 
@@ -2296,8 +2701,7 @@ function ProjectForm({
             <InputField
               label={industryCopy.capacityLabel}
               type="number"
-              defaultValue="100000"
-              value={formData?.totalCapacity}
+              value={formData?.totalCapacity ?? ""}
               tooltip={industryCopy.capacityDescription}
               onChange={(value) => updateFormData('totalCapacity', value)}
             />
@@ -2314,8 +2718,7 @@ function ProjectForm({
               label={industryCopy.availabilityLabel}
               type="number"
               suffix="%"
-              defaultValue="90"
-              value={formData?.maximumPlantAvailability}
+              value={formData?.maximumPlantAvailability ?? ""}
               tooltip={industryCopy.availabilityDescription}
               onChange={(value) => updateFormData('maximumPlantAvailability', value)}
             />
@@ -2324,8 +2727,7 @@ function ProjectForm({
                 label={formData?.industrySector === "Energy & Power" ? "Availability During Major Maintenance Year" : "Availability During Major Maintenance"}
                 type="number"
                 suffix="%"
-                defaultValue="80"
-                value={formData?.availabilityDuringTam}
+                value={formData?.availabilityDuringTam ?? ""}
                 tooltip={`Operating availability during scheduled major maintenance or overhaul periods for ${formData?.industrySubType || formData?.industrySector}.`}
                 onChange={(value) => updateFormData('availabilityDuringTam', value)}
               />
@@ -2334,8 +2736,7 @@ function ProjectForm({
               label={industryCopy.commissioningLabel}
               type="number"
               suffix="%"
-              defaultValue="60"
-              value={formData?.commissioningAvailability}
+              value={formData?.commissioningAvailability ?? ""}
               tooltip="Expected availability during the initial ramp-up or commissioning period."
               onChange={(value) => updateFormData('commissioningAvailability', value)}
             />
@@ -2343,9 +2744,8 @@ function ProjectForm({
               <InputField
                 label="Production Capacity Multiplier"
                 type="number"
-                defaultValue="0.25"
                 tooltip="A production-line scaling factor used for manufacturing capacity adjustments."
-                value={formData?.factoryCapacityMultiplier}
+                value={formData?.factoryCapacityMultiplier ?? ""}
                 onChange={(val) => updateFormData('factoryCapacityMultiplier', Number(val))}
               />
             )}
@@ -2358,18 +2758,18 @@ function ProjectForm({
                 value={formData?.numberOfPhases}
                 onChange={(val) => updateFormData('numberOfPhases', val)}
               />
-              <InputField label="Phase I Capacity" type="number" defaultValue="100000"
+              <InputField label="Phase I Capacity" type="number"
                 tooltip={`Output capacity specifically for the first ${formData?.industrySubType || formData?.industrySector} development phase.`}
-                value={formData?.phaseICapacity}
+                value={formData?.phaseICapacity ?? ""}
                 onChange={(val) => updateFormData('phaseICapacity', Number(val))}
               />
-              <InputField label="Phase II Capacity" type="number" defaultValue="0"
+              <InputField label="Phase II Capacity" type="number"
                 tooltip="Additional output capacity added during the second phase expansion."
-                value={formData?.phaseIiCapacity}
+                value={formData?.phaseIiCapacity ?? ""}
                 onChange={(val) => updateFormData('phaseIiCapacity', Number(val))}
               />
-              <InputField label="Total Capacity (All Phases)" type="number" tooltip="The cumulative capacity once all phases are complete." defaultValue="100000" calculated
-                value={formData?.totalCapacityAllPhases}
+              <InputField label="Total Capacity (All Phases)" type="number" tooltip="The cumulative capacity once all phases are complete." calculated
+                value={formData?.totalCapacityAllPhases ?? ""}
                 onChange={(val) => updateFormData('totalCapacityAllPhases', Number(val))}
               />
             </div>
