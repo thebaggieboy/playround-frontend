@@ -54,7 +54,7 @@ export function DepreciationForm({
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <InputField label={`${subType} Default Depreciation Method`} type="select" options={["Straight Line", "Declining Balance", "Units of Production", "Sum of Years Digits"]} defaultValue="Straight Line" tooltip={`The accounting method applied to ${subType} assets without a separate approved asset-class policy.`} value={formData?.depreciationMethod} onChange={(val) => updateFormData('depreciationMethod', val)} />
+        <InputField label={`${subType} Default Depreciation Method`} type="select" options={["Straight Line", "Declining Balance", "Sum of Years Digits"]} defaultValue="Straight Line" tooltip={`The accounting method applied to ${subType} assets without a separate approved asset-class policy.`} value={formData?.depreciationMethod} onChange={(val) => updateFormData('depreciationMethod', val)} />
         <InputField label={`${subType} Weighted Average Asset Life`} type="number" suffix="years" defaultValue="20" tooltip={`The blended useful life of tangible ${subType} assets; set component-specific lives below where they differ.`} value={formData?.overallWeightedAverageLife} onChange={(val) => updateFormData('overallWeightedAverageLife', Number(val))} />
       </div>
 
@@ -90,7 +90,7 @@ export function DepreciationForm({
                   
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-2">
                     <InputField label="Asset Class Name" value={item.name} onChange={(val) => handleUpdateCustomAssetClass(item.id, 'name', val)} size="sm" placeholder="e.g. Heavy Machinery" />
-                    <InputField label="Depreciation Method" type="select" options={["Straight Line", "Declining Balance", "MACRS", "Units of Production"]} value={item.method} onChange={(val) => handleUpdateCustomAssetClass(item.id, 'method', val)} size="sm" />
+                    <InputField label="Depreciation Method" type="select" options={["Straight Line", "Declining Balance", "Sum of Years Digits"]} value={item.method} onChange={(val) => handleUpdateCustomAssetClass(item.id, 'method', val)} size="sm" />
                     <InputField label="Useful Life" type="number" suffix="years" value={item.usefulLife} onChange={(val) => handleUpdateCustomAssetClass(item.id, 'usefulLife', Number(val))} size="sm" />
                     <InputField label="Residual Value" type="number" suffix="%" value={item.residualValue} onChange={(val) => handleUpdateCustomAssetClass(item.id, 'residualValue', Number(val))} size="sm" />
                   </div>

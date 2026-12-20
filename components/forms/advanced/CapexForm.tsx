@@ -156,9 +156,10 @@ export function CapexForm({
             <InputField label="Vehicles & IT Equipment" type="number" prefix="$" tooltip="Enter project-specific vehicle and IT equipment costs." value={formData?.vehiclesItEquipment ?? ""} onChange={(val) => updateFormData('vehiclesItEquipment', Number(val))} />
             <InputField label="Project Contingency" type="number" prefix="$" tooltip="Enter a fixed contingency amount. Do not duplicate the percentage contingency below." value={formData?.projectContingency ?? ""} onChange={(val) => updateFormData('projectContingency', Number(val))} />
             <InputField label="Pre-Operating Expenses" type="number" prefix="$" tooltip="Enter project-specific expenses incurred before operations begin." value={formData?.preOperatingExpenses ?? ""} onChange={(val) => updateFormData('preOperatingExpenses', Number(val))} />
-            <InputField label="Initial Working Capital" type="number" prefix="$" tooltip="Enter initial working capital only when it is not already included in the working-capital schedule." value={formData?.initialWorkingCapital ?? ""} onChange={(val) => updateFormData('initialWorkingCapital', Number(val))} />
+            <InputField label="Initial Working Capital" type="number" prefix="$" tooltip="Enter initial working capital only when it is not already included in the working-capital schedule." value={formData?.initialWorkingCapitalAmount ?? ""} onChange={(val) => updateFormData('initialWorkingCapitalAmount', Number(val))} />
           </>
         )}
+        <InputField label="Replacement Capex (% of Revenue)" type="number" suffix="%" defaultValue="0" tooltip="Annual sustaining/replacement capital expenditure expressed as a percentage of revenue. Defaults to 0%." value={formData?.replacementCapex ?? formData?.replacement_capex_pct_revenue ?? 0} onChange={(val) => updateFormData('replacementCapex', Number(val))} />
       </div>
 
       {/* Custom CAPEX Components */}

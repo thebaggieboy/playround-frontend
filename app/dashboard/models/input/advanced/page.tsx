@@ -505,8 +505,11 @@ interface FormData {
   hotelCommercialConstruction?: any;
   hoursInDay?: any;
   initialAllowance?: any;
-  initialWorkingCapital?: any;
+  initialWorkingCapitalAmount?: any;
+  initialWorkingCapitalPct?: any;
+  initialWorkingCapitalPctOfOpex?: any;
   interestRateType?: any;
+  variableCostPctRevenue?: any;
   landValue?: any;
   loanTenor?: any;
   longTermTargetInflation?: any;
@@ -520,7 +523,6 @@ interface FormData {
   multiStoreyCarParkCost?: any;
   numberOfPhases?: any;
   numberOfUnits?: any;
-  offPlanSalesPreSalesPct?: any;
   overallWeightedAverageLife?: any;
   pEMultiple?: any;
   paybackPeriodTarget?: any;
@@ -703,20 +705,27 @@ function scenarioInputsToFormData(scenario: ApiRecord): Partial<FormData> {
       expansion_capex: ["expansion_capex", "expansionCapexIfApplicable"],
     }),
     ...mapApiSection(scenario.debt_financing, {
-      offplan_presales_percentage: ["preSalesOffPlanPct", "offPlanSalesPreSalesPct"],
+      offplan_presales_percentage: ["preSalesOffPlanPct"],
+      base_rate_type: ["baseRate"],
+      loan_tenor_years: ["loanTenor"],
       grace_period_months: ["gracePeriodMonths", "gracePeriod"],
       dsra_requirement_months: ["dsraRequirementMonths", "dsraRequirement"],
+      upfront_fees_pct: ["upfrontFees"],
+      commitment_fee_pct: ["commitmentFee"],
     }),
     ...mapApiSection(scenario.tax_assumptions, {
+      tax_holiday_years: ["taxHolidayPeriod"],
+      education_tax_pct: ["educationTax"],
       wht_dividends: ["whtDividends", "whtOnDividends"],
       wht_interest: ["whtInterest", "whtOnInterest"],
       wht_services: ["whtServices", "whtOnServices"],
       wht_rent: ["whtRent", "whtOnRent"],
       initial_allowance_pct: ["initialAllowance"],
+      annual_allowance_pct: ["annualAllowance"],
       tax_loss_carryforward_years: ["taxLossCarryforwardPeriod"],
     }),
     ...mapApiSection(scenario.working_capital, {
-      initial_wc_pct_year1_opex: ["initialWorkingCapital"],
+      initial_wc_pct_year1_opex: ["initialWorkingCapitalPct"],
       wc_pct_revenue: ["workingCapitalAsPctOfRevenue"],
       wc_funding_source: ["workingCapitalFunding"],
       wc_reserve_account: ["wcReserveAccount"],
@@ -760,6 +769,21 @@ function scenarioInputsToFormData(scenario: ApiRecord): Partial<FormData> {
         priceEscalationRate: Number(values.priceEscalationRate ?? 0),
       } as FormData["revenueProducts"][number]
     })
+  }
+
+  const capexData = asApiRecord(scenario.capital_expenditure)
+  if (Array.isArray(capexData.construction_drawdown_schedule) && capexData.construction_drawdown_schedule.length > 0) {
+    capexData.construction_drawdown_schedule.slice(0, 5).forEach((val, idx) => {
+      mapped[`drawdownYear${idx + 1}`] = normalizeApiFormValue(val)
+    })
+  }
+
+  const opexData = asApiRecord(scenario.operating_expenses)
+  const sector = String(asApiRecord(scenario.project_info).industry_sector ?? "")
+  const subType = String(asApiRecord(scenario.project_info).industry_sub_type ?? "")
+  if (sector === "Manufacturing" && opexData.variable_cost_pct_revenue !== undefined && opexData.variable_cost_pct_revenue !== null) {
+    const rawMatKey = `templateOpex_${sector}_${subType}_Rawmaterial`.replace(/[^a-zA-Z0-9_]/g, "")
+    mapped[rawMatKey] = normalizeApiFormValue(opexData.variable_cost_pct_revenue)
   }
 
   const depreciationSchedules = scenario.depreciation_schedules
@@ -1207,6 +1231,45 @@ export default function InputModelPage() {
       const solarP50Yield = formData.industryLibraryInputs[
         `${formData.industrySector}:${formData.industrySubType}:project`
       ]?.p50Yield
+      const templateOpexMap = Object.entries(formData)
+        .filter(([key]) => key.startsWith("templateOpex_"))
+        .reduce<Record<string, unknown>>((acc, [key, value]) => {
+          acc[key] = value
+          return acc
+        }, {})
+      const rawMaterialTemplateKey = `templateOpex_${formData.industrySector}_${formData.industrySubType}_Rawmaterial`.replace(/[^a-zA-Z0-9_]/g, "")
+      const manufacturingRawMaterialPct =
+        formData.industrySector === "Manufacturing"
+          ? (formData as any)[rawMaterialTemplateKey] ??
+            Object.entries(templateOpexMap).find(([k]) => k.endsWith("_Rawmaterial"))?.[1]
+          : undefined
+      const rawDrawdowns = [
+        Number(formData.drawdownYear1 ?? 0),
+        Number(formData.drawdownYear2 ?? 0),
+        Number(formData.drawdownYear3 ?? 0),
+        Number(formData.drawdownYear4 ?? 0),
+        Number(formData.drawdownYear5 ?? 0),
+      ]
+      let lastNonZeroIdx = 2
+      rawDrawdowns.forEach((v, i) => {
+        if (v !== 0) lastNonZeroIdx = Math.max(lastNonZeroIdx, i)
+      })
+      const constructionDrawdownSchedule = rawDrawdowns.slice(0, lastNonZeroIdx + 1)
+      const hasBaseRate = formData.baseRateValue !== undefined && formData.baseRateValue !== null && String(formData.baseRateValue).trim() !== ""
+      const hasMargin = formData.interestMarginSpread !== undefined && formData.interestMarginSpread !== null && String(formData.interestMarginSpread).trim() !== ""
+      const typedBaseRate = hasBaseRate ? Number(formData.baseRateValue) : NaN
+      const typedMargin = hasMargin ? Number(formData.interestMarginSpread) : NaN
+      const derivedDebtRate =
+        Number.isFinite(typedBaseRate) && Number.isFinite(typedMargin)
+          ? typedBaseRate + typedMargin
+          : null
+      const defaultDepMethodMap: Record<string, string> = {
+        "Straight Line": "straight_line",
+        "Declining Balance": "declining_balance",
+        "Sum of Years Digits": "sum_of_years",
+      }
+      const mappedDefaultDepMethod =
+        defaultDepMethodMap[String(formData.depreciationMethod ?? "")] ?? "straight_line"
     return {
       project_info: {
         project_name: formData.projectName,
@@ -1294,6 +1357,10 @@ export default function InputModelPage() {
         custom_parameters: product.customParameters ?? []
       })),
       operating_expenses: {
+        variable_cost_pct_revenue:
+          manufacturingRawMaterialPct !== undefined && manufacturingRawMaterialPct !== ""
+            ? Number(manufacturingRawMaterialPct)
+            : formData.variableCostPctRevenue ?? 0,
         total_headcount: formData.totalHeadcount,
         average_annual_salary: formData.averageAnnualSalary,
         salary_escalation_rate: formData.salaryEscalationRate,
@@ -1329,7 +1396,7 @@ export default function InputModelPage() {
         vehicles_it_equipment: formData.vehiclesItEquipment,
         project_contingency: formData.projectContingency,
         pre_operating_expenses: formData.preOperatingExpenses,
-        initial_working_capital: formData.initialWorkingCapital,
+        initial_working_capital: formData.initialWorkingCapitalAmount,
         carpark_cost: formData.carpark_cost ?? formData.multiStoreyCarParkCost,
         amenities_cost: formData.amenities_cost ?? formData.amenitiesCost,
         apartment_construction_cost: formData.apartment_construction_cost ?? formData.apartmentConstruction,
@@ -1339,13 +1406,14 @@ export default function InputModelPage() {
         permits_approvals_pct: formData.permitsApprovalsPct ?? formData.permitsApprovals,
         vat_on_construction_pct: formData.vatOnConstructionPct ?? formData.vatOnConstruction,
         capitalize_interest: formData.capitalizeInterestDuringConstruction ?? true,
-        construction_loan_interest_rate: formData.constructionLoanInterestRate ?? 8.5,
+        construction_loan_interest_rate: formData.constructionLoanInterestRate ?? derivedDebtRate,
         year_1_drawdown_pct: formData.drawdownYear1 ?? 0,
         year_2_drawdown_pct: formData.drawdownYear2 ?? 0,
         year_3_drawdown_pct: formData.drawdownYear3 ?? 0,
         year_4_drawdown_pct: formData.drawdownYear4 ?? 0,
         year_5_drawdown_pct: formData.drawdownYear5 ?? 0,
-        replacement_capex_pct_revenue: formData.replacement_capex_pct_revenue ?? formData.replacementCapex ?? 3.0,
+        construction_drawdown_schedule: constructionDrawdownSchedule,
+        replacement_capex_pct_revenue: formData.replacementCapex ?? formData.replacement_capex_pct_revenue ?? 0,
         expansion_capex: formData.expansion_capex ?? formData.expansionCapexIfApplicable ?? 0,
         custom_capex_items: formData.customCapexItems ?? [],
         custom_parameters_capex: formData.customParametersCapex ?? []
@@ -1354,19 +1422,19 @@ export default function InputModelPage() {
         equity_percentage: formData.equityPercentage,
         debt_percentage: formData.debtPercentage,
         offplan_presales_percentage: formData.industrySector === "Real Estate"
-          ? formData.preSalesOffPlanPct ?? null
-          : null,
+          ? formData.preSalesOffPlanPct ?? 0
+          : 0,
         interest_rate_type: formData.interestRateType || "Floating",
-        base_rate_type: formData.baseRateType,
+        base_rate_type: formData.baseRate ?? formData.baseRateType ?? "SOFR",
         base_rate_value: formData.baseRateValue,
         interest_margin_spread: formData.interestMarginSpread,
-        loan_tenor_years: formData.loanTenorYears,
-        grace_period_months: formData.gracePeriodMonths ?? 36,
+        loan_tenor_years: formData.loanTenor ?? formData.loanTenorYears ?? 15,
+        grace_period_months: formData.gracePeriod ?? formData.gracePeriodMonths ?? 36,
         repayment_type: formData.repaymentType || "Amortizing (Equal Installments)",
-        dsra_requirement_months: formData.dsraRequirementMonths ?? 6,
+        dsra_requirement_months: formData.dsraRequirement ?? formData.dsraRequirementMonths ?? 6,
         dsra_funding_source: formData.dsraFundingSource || "Cash",
-        upfront_fees_pct: formData.upfrontFeesPct ?? 2.0,
-        commitment_fee_pct: formData.commitmentFeePct ?? 0.5,
+        upfront_fees_pct: formData.upfrontFees ?? formData.upfrontFeesPct ?? 2.0,
+        commitment_fee_pct: formData.commitmentFee ?? formData.commitmentFeePct ?? 0.5,
         drawdown_linked_to: formData.drawdownLinkedTo || "CAPEX Schedule",
         drawdown_frequency: formData.drawdownFrequency || "Quarterly",
         custom_debt_tranches: formData.customDebtTranches ?? [],
@@ -1374,22 +1442,22 @@ export default function InputModelPage() {
       },
       tax_assumptions: {
         corporate_income_tax_rate: formData.corporateIncomeTaxRate,
-        tax_holiday_years: formData.taxHolidayYears ?? 0,
+        tax_holiday_years: formData.taxHolidayPeriod ?? formData.taxHolidayYears ?? 0,
         minimum_tax_rate: formData.minimumTaxRate ?? 0.5,
         vat_sales_tax_rate: formData.vatSalesTaxRate,
-        wht_dividends: formData.whtDividends ?? 10.0,
-        wht_interest: formData.whtInterest ?? 10.0,
-        wht_services: formData.whtServices ?? 5.0,
-        wht_rent: formData.whtRent ?? 10.0,
-        education_tax_pct: formData.educationTaxPct ?? 2.5,
-        tax_loss_carryforward_years: formData.taxLossCarryforwardYears ?? 5,
-        initial_allowance_pct: formData.initialAllowancePct ?? 25.0,
-        annual_allowance_pct: formData.annualAllowancePct ?? 20.0,
+        wht_dividends: formData.whtOnDividends ?? formData.whtDividends ?? 10.0,
+        wht_interest: formData.whtOnInterest ?? formData.whtInterest ?? 10.0,
+        wht_services: formData.whtOnServices ?? formData.whtServices ?? 5.0,
+        wht_rent: formData.whtOnRent ?? formData.whtRent ?? 10.0,
+        education_tax_pct: formData.educationTax ?? formData.educationTaxPct ?? 2.5,
+        tax_loss_carryforward_years: formData.taxLossCarryforwardPeriod ?? formData.taxLossCarryforwardYears ?? 5,
+        initial_allowance_pct: formData.initialAllowance ?? formData.initialAllowancePct ?? 25.0,
+        annual_allowance_pct: formData.annualAllowance ?? formData.annualAllowancePct ?? 20.0,
         custom_taxes: formData.customTaxes ?? [],
         custom_parameters_tax: formData.customParametersTax ?? []
       },
       working_capital: {
-        initial_wc_pct_year1_opex: formData.initialWorkingCapital ?? 30.0,
+        initial_wc_pct_year1_opex: formData.initialWorkingCapitalPct ?? formData.initialWorkingCapitalPctOfOpex ?? 30.0,
         receivables_days_dso: formData.receivablesDaysDso,
         inventory_days_dio: formData.inventoryDaysDio,
         payables_days_dpo: formData.payablesDaysDpo,
@@ -1404,28 +1472,28 @@ export default function InputModelPage() {
         {
           asset_category: "land",
           depreciation_method: "straight_line",
-          asset_value: formData.landCost,
+          asset_value: formData.landValue ?? formData.landCost ?? 0,
           useful_life_years: 0,
           residual_value_pct: 100,
         },
         {
           asset_category: "buildings",
-          depreciation_method: "straight_line",
-          asset_value: formData.constructionBuildingCost,
+          depreciation_method: mappedDefaultDepMethod,
+          asset_value: formData.buildingCivilWorks ?? formData.constructionBuildingCost ?? 0,
           useful_life_years: 40,
           residual_value_pct: 10,
         },
         {
           asset_category: "equipment",
-          depreciation_method: "straight_line",
-          asset_value: formData.equipmentMachineryCost,
+          depreciation_method: mappedDefaultDepMethod,
+          asset_value: formData.plantMachineryEquipment ?? formData.equipmentMachineryCost ?? 0,
           useful_life_years: 15,
           residual_value_pct: 5,
         },
         {
           asset_category: "ffe",
-          depreciation_method: "straight_line",
-          asset_value: formData.ffeCost,
+          depreciation_method: mappedDefaultDepMethod,
+          asset_value: formData.ffeFurnitureFixtures ?? formData.ffeCost ?? 0,
           useful_life_years: 7,
           residual_value_pct: 0,
         },

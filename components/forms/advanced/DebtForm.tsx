@@ -152,7 +152,7 @@ export function DebtForm({
                     <InputField label="Interest Rate" type="number" suffix="%" value={item.interestRate} onChange={(val) => handleUpdateTranche(item.id, 'interestRate', Number(val))} size="sm" />
                     <InputField label="Tenor" type="number" suffix="years" value={item.tenor} onChange={(val) => handleUpdateTranche(item.id, 'tenor', Number(val))} size="sm" />
                     <InputField label="Grace Period" type="number" suffix="months" value={item.gracePeriod} onChange={(val) => handleUpdateTranche(item.id, 'gracePeriod', Number(val))} size="sm" />
-                    <InputField label="Repayment Type" type="select" options={["Amortizing", "Bullet", "Sculpted"]} value={item.repaymentType} onChange={(val) => handleUpdateTranche(item.id, 'repaymentType', val)} size="sm" />
+                    <InputField label="Repayment Type" type="select" options={["Amortizing", "Straight Line", "Bullet"]} value={item.repaymentType} onChange={(val) => handleUpdateTranche(item.id, 'repaymentType', val)} size="sm" />
                   </div>
                 </motion.div>
               ))}
@@ -170,9 +170,9 @@ export function DebtForm({
           <h4 className="text-sm font-semibold text-foreground mb-4">{subType} Covenant & Debt Service Parameters</h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <InputField label="Grace Period" type="number" suffix="months" defaultValue="36" tooltip="The moratorium period (in months) where only interest is paid before principal repayments begin." value={formData?.gracePeriod} onChange={(val) => updateFormData('gracePeriod', Number(val))} />
-            <InputField label="Repayment Type" type="select" options={["Amortizing (Equal Installments)", "Bullet (Lump Sum)", "Sculpted (Custom Schedule)"]} defaultValue="Amortizing (Equal Installments)" tooltip="The structure for paying back the loan principal." value={formData?.repaymentType} onChange={(val) => updateFormData('repaymentType', val)} />
+            <InputField label="Repayment Type" type="select" options={["Amortizing (Equal Installments)", "Straight Line", "Bullet (Lump Sum)"]} defaultValue="Amortizing (Equal Installments)" tooltip="The structure for paying back the loan principal." value={formData?.repaymentType} onChange={(val) => updateFormData('repaymentType', val)} />
             <InputField label="DSRA Requirement" type="number" suffix="months" defaultValue="6" tooltip="Debt Service Reserve Account: The number of months of debt service required to be kept in reserve." value={formData?.dsraRequirement} onChange={(val) => updateFormData('dsraRequirement', Number(val))} />
-            <InputField label="DSRA Funding Source" type="select" options={["Cash", "Letter of Credit", "Mixed"]} defaultValue="Cash" tooltip="The method used to fund the debt service reserve account." value={formData?.dsraFundingSource} onChange={(val) => updateFormData('dsraFundingSource', val)} />
+            <InputField label="DSRA Funding Source" type="select" options={["Cash"]} defaultValue="Cash" tooltip="The method used to fund the debt service reserve account. Only cash-funded DSRA is currently supported." value={formData?.dsraFundingSource} onChange={(val) => updateFormData('dsraFundingSource', val)} />
             <InputField label="Upfront Fees" type="number" suffix="% of loan" defaultValue="2.0" tooltip="One-time transactional fees paid to lenders at the time of loan closing." value={formData?.upfrontFees} onChange={(val) => updateFormData('upfrontFees', Number(val))} />
             <InputField label="Commitment Fee" type="number" suffix="% p.a." defaultValue="0.5" tooltip="An annual fee charged on the undisbursed portion of the loan facility." value={formData?.commitmentFee} onChange={(val) => updateFormData('commitmentFee', Number(val))} />
           </div>

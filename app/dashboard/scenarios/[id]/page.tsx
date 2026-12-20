@@ -127,11 +127,18 @@ export default function ScenarioDetailPage() {
                 method: "GET",
                 headers: { 'Authorization': `JWT ${getAuthToken()}` }
             })
-            if (!res.ok) throw new Error("Calculation failed")
+            if (!res.ok) {
+                let errDetail = "Failed to run calculation."
+                try {
+                    const errData = await res.json()
+                    errDetail = errData.message || errData.error || errData.detail || errDetail
+                } catch (_) {}
+                throw new Error(errDetail)
+            }
             toast({ title: "Success", description: "Scenario calculated successfully" })
             fetchScenarioData()
-        } catch (error) {
-            toast({ title: "Error", description: "Failed to run calculation.", variant: "destructive" })
+        } catch (error: any) {
+            toast({ title: "Calculation Error", description: error?.message || "Failed to run calculation.", variant: "destructive" })
         } finally {
             setIsCalculating(false)
         }
