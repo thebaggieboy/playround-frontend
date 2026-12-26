@@ -161,12 +161,14 @@ function getIncompleteInputs(formData: FormData): IncompleteInput[] {
     FORM_SECTIONS.flatMap(({ name, fields }) => fields.map((field) => [field, name] as const)),
   )
 
-  for (const [field, value] of Object.entries(formData)) {
+  for (const [field, section] of sectionByField.entries()) {
     if (field === "industryLibraryInputs" || field === "revenueProducts") continue
+    if (field.startsWith("templateOpex_")) continue
     if (OPTIONAL_FORM_FIELDS.has(field)) continue
+    const value = (formData as unknown as Record<string, unknown>)[field]
     if (isIncompleteValue(value)) {
       missing.push({
-        section: sectionByField.get(field) ?? "Additional model inputs",
+        section,
         label: humanizeInputName(field),
       })
     }
@@ -199,15 +201,25 @@ function getIncompleteInputs(formData: FormData): IncompleteInput[] {
   ) {
     missing.push({ section: "Debt & financing", label: "Debt and equity percentages must total 100%" })
   }
-  const drawdownTotal = [
-    formData.drawdownYear1,
-    formData.drawdownYear2,
-    formData.drawdownYear3,
-    formData.drawdownYear4 ?? 0,
-    formData.drawdownYear5 ?? 0,
-  ].reduce<number>((total, percentage) => total + Number(percentage ?? 0), 0)
+  const drawdownValues = [
+    Number(formData.drawdownYear1 ?? 0),
+    Number(formData.drawdownYear2 ?? 0),
+    Number(formData.drawdownYear3 ?? 0),
+    Number(formData.drawdownYear4 ?? 0),
+    Number(formData.drawdownYear5 ?? 0),
+  ]
+  const drawdownTotal = drawdownValues.reduce<number>((total, percentage) => total + percentage, 0)
   if (!Number.isFinite(drawdownTotal) || Math.abs(drawdownTotal - 100) > 0.001) {
     missing.push({ section: "Capital expenditure", label: "Construction drawdown percentages must total 100%" })
+  }
+  const constructionDurationMonths = Number(formData.constructionDurationMonths ?? 0)
+  const constructionYears = Math.max(constructionDurationMonths > 0 ? Math.ceil(constructionDurationMonths / 12) : 1, 1)
+  const lastNonZeroDrawdownYear = drawdownValues.reduce((last, pct, idx) => (pct > 0 ? idx + 1 : last), 0)
+  if (lastNonZeroDrawdownYear > constructionYears) {
+    missing.push({
+      section: "Capital expenditure",
+      label: `Construction drawdown extends to year ${lastNonZeroDrawdownYear}, exceeding the ${constructionYears}-year construction period`,
+    })
   }
   const preSalesPercentage = Number(formData.preSalesOffPlanPct ?? 0)
   if (!Number.isFinite(preSalesPercentage) || preSalesPercentage < 0 || preSalesPercentage > 100) {
@@ -286,11 +298,14 @@ function getIncompleteInputs(formData: FormData): IncompleteInput[] {
 
 function getIncompleteInputCount(formData: FormData) {
   const missing = getIncompleteInputs(formData)
-  const regularFields = Object.entries(formData).filter(([field]) =>
-    field !== "industryLibraryInputs" &&
-    field !== "revenueProducts" &&
-    !OPTIONAL_FORM_FIELDS.has(field),
-  )
+  const requiredFields = FORM_SECTIONS
+    .flatMap(({ fields }) => fields)
+    .filter((field) =>
+      field !== "industryLibraryInputs" &&
+      field !== "revenueProducts" &&
+      !field.startsWith("templateOpex_") &&
+      !OPTIONAL_FORM_FIELDS.has(field),
+    )
   const revenueFieldCount = formData.revenueProducts.length * 6
   const activeIndustryScope = `${formData.industrySector}:${formData.industrySubType}:`
   const activeLibraryInputs = Object.entries(formData.industryLibraryInputs)
@@ -305,7 +320,7 @@ function getIncompleteInputCount(formData: FormData) {
     const tier = String(values.sourceTier ?? "")
     return count + libraryValues.length + 2 + (tier.startsWith("Tier 1") || tier.startsWith("Tier 2") || tier.startsWith("Tier 3") ? 2 : 0)
   }, 0)
-  const totalFields = regularFields.length + revenueFieldCount + libraryFieldCount
+  const totalFields = requiredFields.length + revenueFieldCount + libraryFieldCount
   return {
     missing,
     percentage: missing.length === 0
@@ -405,6 +420,8 @@ interface FormData {
     receivables_days_dso?: number
     revenue_rampup_months?: number
     seasonal_adjustment_factor?: number
+    seasonalityPattern?: string
+    seasonality_pattern?: string
     sales_absorption_period_months?: number
     presales_offplan_percentage?: number
     customParameters?: unknown[]
@@ -548,6 +565,7 @@ interface FormData {
   salePricePerUnit?: any;
   salesAbsorptionPeriod?: any;
   seasonalAdjustmentFactor?: any;
+  seasonalityPattern?: string;
   shareBuybackProvision?: any;
   tamFrequency?: any;
   targetEquityIrr?: any;
@@ -662,6 +680,9 @@ function normalizeApiFormValue(value: unknown): unknown {
 function mapApiSection(section: unknown, aliases: Record<string, string[]> = {}): ApiRecord {
   const mapped: ApiRecord = {}
   for (const [apiField, value] of Object.entries(asApiRecord(section))) {
+    if (value === null || value === undefined || (typeof value === "string" && value.trim() === "")) {
+      continue
+    }
     const formValue = normalizeApiFormValue(value)
     const formField = apiField.replace(/_([a-z0-9])/g, (_, character: string) => character.toUpperCase())
     mapped[formField] = formValue
@@ -769,6 +790,10 @@ function scenarioInputsToFormData(scenario: ApiRecord): Partial<FormData> {
         priceEscalationRate: Number(values.priceEscalationRate ?? 0),
       } as FormData["revenueProducts"][number]
     })
+    const firstSeasonality = asApiRecord(revenueProducts[0]).seasonality_pattern
+    if (typeof firstSeasonality === "string" && firstSeasonality.trim()) {
+      mapped.seasonalityPattern = firstSeasonality
+    }
   }
 
   const capexData = asApiRecord(scenario.capital_expenditure)
@@ -967,7 +992,6 @@ export default function InputModelPage() {
     payablesDaysDpo2: 30,
     minimumCashBalance: 1000000,
   })
-  console.log("FormData: ", formData)
   // Calculate completion percentage based on filled fields
   useEffect(() => {
     setCompletionPercentage(getIncompleteInputCount(formData).percentage)
@@ -1015,7 +1039,9 @@ export default function InputModelPage() {
           ? calculateConstructionEndDate(startDate, durationMonths)
           : ""
         next.constructionEndDate = endDate
-        next.operationsStartDate = endDate
+        if (!prev.operationsStartDate || prev.operationsStartDate === prev.constructionEndDate || (endDate && prev.operationsStartDate < endDate)) {
+          next.operationsStartDate = endDate
+        }
       }
       if (field === "industrySubType") {
         const capacityUnits = getIndustryCapacityUnits(prev.industrySector, value)
@@ -1312,10 +1338,10 @@ export default function InputModelPage() {
         benchmark_rate_type: formData.benchmarkRateType,
         benchmark_rate_value: formData.benchmarkRateValue,
         terminal_growth_rate: formData.terminalGrowthRate,
-        model_tolerance: formData.modelTolerance ?? 0.001,
-        revenue_opex_escalation_usd: formData.revenueOpexEscalationUsd ?? 2.5,
-        longterm_target_inflation: formData.longtermTargetInflation ?? 9.0,
-        contingency_buffer: formData.contingencyBuffer ?? 4.0,
+        model_tolerance: formData.modelTolerance,
+        revenue_opex_escalation_usd: formData.revenueOpexEscalationUsd ?? formData.revenueOpexEscalationRateUsd,
+        longterm_target_inflation: formData.longtermTargetInflation ?? formData.longTermTargetInflation,
+        contingency_buffer: formData.contingencyBuffer,
       },
       revenue_products: formData.revenueProducts.map(product => ({
         product_order: product.productOrder,
@@ -1353,6 +1379,7 @@ export default function InputModelPage() {
         receivables_days_dso: product.receivables_days_dso ?? formData.receivablesDaysDso,
         revenue_rampup_months: product.revenue_rampup_months ?? formData.revenueRampUpPeriod,
         seasonal_adjustment_factor: product.seasonal_adjustment_factor ?? formData.seasonalAdjustmentFactor ?? 1.0,
+        seasonality_pattern: product.seasonalityPattern ?? product.seasonality_pattern ?? formData.seasonalityPattern ?? "None",
         sales_absorption_period_months: product.sales_absorption_period_months ?? formData.salesAbsorptionPeriod,
         custom_parameters: product.customParameters ?? []
       })),
@@ -1443,6 +1470,7 @@ export default function InputModelPage() {
       tax_assumptions: {
         corporate_income_tax_rate: formData.corporateIncomeTaxRate,
         tax_holiday_years: formData.taxHolidayPeriod ?? formData.taxHolidayYears ?? 0,
+        tax_holiday_rate: (formData as any).taxHolidayRate ?? 0,
         minimum_tax_rate: formData.minimumTaxRate ?? 0.5,
         vat_sales_tax_rate: formData.vatSalesTaxRate,
         wht_dividends: formData.whtOnDividends ?? formData.whtDividends ?? 10.0,
@@ -1468,36 +1496,71 @@ export default function InputModelPage() {
       },
       depreciation_schedules: (formData.assetClassDepreciation?.length ?? 0) > 0
         ? formData.assetClassDepreciation ?? []
-        : [
-        {
-          asset_category: "land",
-          depreciation_method: "straight_line",
-          asset_value: formData.landValue ?? formData.landCost ?? 0,
-          useful_life_years: 0,
-          residual_value_pct: 100,
-        },
-        {
-          asset_category: "buildings",
-          depreciation_method: mappedDefaultDepMethod,
-          asset_value: formData.buildingCivilWorks ?? formData.constructionBuildingCost ?? 0,
-          useful_life_years: 40,
-          residual_value_pct: 10,
-        },
-        {
-          asset_category: "equipment",
-          depreciation_method: mappedDefaultDepMethod,
-          asset_value: formData.plantMachineryEquipment ?? formData.equipmentMachineryCost ?? 0,
-          useful_life_years: 15,
-          residual_value_pct: 5,
-        },
-        {
-          asset_category: "ffe",
-          depreciation_method: mappedDefaultDepMethod,
-          asset_value: formData.ffeFurnitureFixtures ?? formData.ffeCost ?? 0,
-          useful_life_years: 7,
-          residual_value_pct: 0,
-        },
-      ],
+        : (() => {
+            const overrideLife = Number(formData.overallWeightedAverageLife)
+            const hasCustomLife = Number.isFinite(overrideLife) && overrideLife > 0
+            const schedules: Array<Record<string, unknown>> = [
+              {
+                asset_category: "land",
+                depreciation_method: "straight_line",
+                asset_value: formData.landValue ?? formData.landCost ?? 0,
+                useful_life_years: 0,
+                residual_value_pct: 100,
+              },
+              {
+                asset_category: "buildings",
+                depreciation_method: mappedDefaultDepMethod,
+                asset_value: formData.buildingCivilWorks ?? formData.constructionBuildingCost ?? 0,
+                useful_life_years: hasCustomLife ? overrideLife : 40,
+                residual_value_pct: 10,
+              },
+              {
+                asset_category: "equipment",
+                depreciation_method: mappedDefaultDepMethod,
+                asset_value: formData.plantMachineryEquipment ?? formData.equipmentMachineryCost ?? 0,
+                useful_life_years: hasCustomLife ? overrideLife : 15,
+                residual_value_pct: 5,
+              },
+              {
+                asset_category: "ffe",
+                depreciation_method: mappedDefaultDepMethod,
+                asset_value: formData.ffeFurnitureFixtures ?? formData.ffeCost ?? 0,
+                useful_life_years: hasCustomLife ? overrideLife : 7,
+                residual_value_pct: 0,
+              },
+            ]
+            const vehiclesValue = Number(formData.vehiclesItEquipment ?? 0)
+            if (vehiclesValue > 0) {
+              schedules.push({
+                asset_category: "vehicles_it",
+                depreciation_method: mappedDefaultDepMethod,
+                asset_value: vehiclesValue,
+                useful_life_years: hasCustomLife ? overrideLife : 5,
+                residual_value_pct: 0,
+              })
+            }
+            const contingencyValue = Number(formData.projectContingency ?? 0)
+            if (contingencyValue > 0) {
+              schedules.push({
+                asset_category: "project_contingency",
+                depreciation_method: mappedDefaultDepMethod,
+                asset_value: contingencyValue,
+                useful_life_years: hasCustomLife ? overrideLife : 15,
+                residual_value_pct: 0,
+              })
+            }
+            const preOpValue = Number(formData.preOperatingExpenses ?? 0)
+            if (preOpValue > 0) {
+              schedules.push({
+                asset_category: "pre_operating",
+                depreciation_method: mappedDefaultDepMethod,
+                asset_value: preOpValue,
+                useful_life_years: hasCustomLife ? overrideLife : 5,
+                residual_value_pct: 0,
+              })
+            }
+            return schedules
+          })(),
       custom_parameters_depreciation: formData.customParametersDepreciation ?? [],
       dividend_policy: {
         dividend_payout_ratio_pct: formData.dividendPayoutRatio ?? formData.dividendPayoutRatioPct,
@@ -2139,8 +2202,6 @@ export default function InputModelPage() {
     return groups
   }, {})
 
-  console.log("Token: ", token)
-
   return (
     <InputNumberFormatProvider
       locale={formData.numberFormat === "1.234,56" ? "de-DE" : "en-US"}
@@ -2753,7 +2814,7 @@ function ProjectForm({
           <InputField label={`${industryCopy.timelinePhaseLabel} Start Date`} type="date" value={formData?.constructionStartDate ?? ""} tooltip={`The date ${industryCopy.timelinePhaseLabel.toLowerCase()} activities are expected to start.`} onChange={(value) => updateFormData('constructionStartDate', value)} />
           <InputField label={`${industryCopy.timelinePhaseLabel} Duration`} type="number" value={formData?.constructionDurationMonths ?? ""} onChange={(value) => updateFormData('constructionDurationMonths', value === "" ? "" : Number(value))} suffix="months" tooltip={`Total time allocated for ${industryCopy.timelinePhaseLabel.toLowerCase()}.`} />
           <InputField label={`${industryCopy.timelinePhaseLabel} Completion Date`} type="date" value={formData?.constructionEndDate ?? ""} tooltip={`The calculated date when ${industryCopy.timelinePhaseLabel.toLowerCase()} completes.`} onChange={(value) => updateFormData('constructionEndDate', value)} calculated />
-          <InputField label="Operations Start Date" type="date" value={formData?.operationsStartDate ?? ""} tooltip="Automatically set to the construction end date." calculated />
+          <InputField label="Operations Start Date" type="date" value={formData?.operationsStartDate ?? ""} tooltip="Date commercial operations begin (defaults to construction completion, must be on or after construction completion)." onChange={(value) => updateFormData('operationsStartDate', value)} />
           <InputField label="Operations Duration" type="number" value={formData?.operationsDurationYears ?? ""} suffix="years" onChange={(value) => updateFormData('operationsDurationYears', value === "" ? "" : Number(value))} tooltip="The total operational life span of the project used for the model." />
         </div>
       </div>

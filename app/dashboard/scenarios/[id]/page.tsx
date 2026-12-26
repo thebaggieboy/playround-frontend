@@ -124,7 +124,7 @@ export default function ScenarioDetailPage() {
         setIsCalculating(true)
         try {
             const res = await fetch(`${API_BASE_URL}/scenarios/${id}/calculate/`, {
-                method: "GET",
+                method: "POST",
                 headers: { 'Authorization': `JWT ${getAuthToken()}` }
             })
             if (!res.ok) {

@@ -67,8 +67,8 @@ export function MacroForm({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <InputField label="Local Inflation Rate" type="number" suffix="%" defaultValue="15.0" value={formData?.localInflationRate} tooltip="Projected annual inflation rate for the local market currency." onChange={(value) => updateFormData('localInflationRate', Number(value))} />
           <InputField label="US/Foreign Inflation Rate" type="number" suffix="%" defaultValue="2.5" value={formData?.foreignInflationRate} tooltip="Projected annual inflation rate for US Dollar (USD) or international benchmark." onChange={(value) => updateFormData('foreignInflationRate', Number(value))} />
-          <InputField label="Long-term Target Inflation" type="number" suffix="%" defaultValue="9.0" tooltip="The equilibrium inflation rate reached after the initial high-growth/volatile period." value={formData?.longTermTargetInflation} onChange={(val) => updateFormData('longTermTargetInflation', Number(val))} />
-          <InputField label="Revenue/OpEx Escalation Rate (USD)" type="number" suffix="%" defaultValue="2.5" tooltip="Annual percentage increase applied to revenues and operational costs denominated in USD." value={formData?.revenueOpexEscalationRateUsd} onChange={(val) => updateFormData('revenueOpexEscalationRateUsd', Number(val))} />
+          <InputField label="Long-term Target Inflation" type="number" suffix="%" defaultValue="9.0" tooltip="The equilibrium inflation rate reached after the initial high-growth/volatile period." value={formData?.longtermTargetInflation ?? formData?.longTermTargetInflation} onChange={(val) => updateFormData('longtermTargetInflation', Number(val))} />
+          <InputField label="Revenue/OpEx Escalation Rate (USD)" type="number" suffix="%" defaultValue="2.5" tooltip="Annual percentage increase applied to revenues and operational costs denominated in USD." value={formData?.revenueOpexEscalationUsd ?? formData?.revenueOpexEscalationRateUsd} onChange={(val) => updateFormData('revenueOpexEscalationUsd', Number(val))} />
         </div>
       </div>
 

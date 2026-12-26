@@ -1,5 +1,6 @@
 // hooks/use-toast.ts
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { toast as sonnerToast } from 'sonner'
 
 interface ToastProps {
   title: string
@@ -10,18 +11,18 @@ interface ToastProps {
 }
 
 export function useToast() {
-  const [toasts, setToasts] = useState<ToastProps[]>([])
+  const toast = ({ title, description, variant, className, duration }: ToastProps) => {
+    const options = {
+      description,
+      className,
+      duration: duration ?? 5000,
+    }
 
-  const toast = (props: ToastProps) => {
-    setToasts(prev => [...prev, props])
-    
-    // Auto-remove toast after its requested duration, defaulting to 5 seconds.
-    setTimeout(() => {
-      setToasts(prev => prev.filter(t => t !== props))
-    }, props.duration ?? 5000)
-    
-    // For now, also use console
-    console.log(`Toast [${props.variant}]: ${props.title} - ${props.description}`)
+    if (variant === 'destructive') {
+      sonnerToast.error(title, options)
+    } else {
+      sonnerToast.success(title, options)
+    }
   }
 
   return { toast }

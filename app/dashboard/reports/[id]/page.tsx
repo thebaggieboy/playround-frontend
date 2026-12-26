@@ -267,9 +267,22 @@ export default function ReportDetailPage() {
     let dscrOk = true;
     const errors: string[] = [];
     
+    // Revenue Completeness Check (Error 4.7: fail on all-$0 results)
+    let revenueOk = true;
+    const revenueData = cd["is"]?.find((item: any) => item.line_item === "Total Revenue");
+    const revenueValues = revenueData?.values_by_period ? Object.values(revenueData.values_by_period).map(Number) : [];
+    const totalRevenueSum = revenueValues.reduce((sum, v) => sum + (Number.isFinite(v) ? Math.abs(v) : 0), 0);
+    if (revenueValues.length === 0 || totalRevenueSum === 0) {
+      revenueOk = false;
+      errors.push("Not Verified: Calculated revenue is zero or missing.");
+    }
+
     // Balance Check
     const balanceData = cd["bs"]?.find((item: any) => item.line_item === "Balance Check (should be 0)");
-    if (balanceData && balanceData.values_by_period) {
+    if (!balanceData || !balanceData.values_by_period) {
+      isBalanced = false;
+      errors.push("Balance Sheet check data is missing.");
+    } else {
       Object.entries(balanceData.values_by_period).forEach(([period, val]) => {
         if (Math.abs(Number(val)) > 1) { // Allow $1 floating point drift
           isBalanced = false;
@@ -289,20 +302,26 @@ export default function ReportDetailPage() {
           }
         }
       });
+    } else {
+      dscrOk = false;
+      errors.push("DSCR ratio schedule is missing.");
     }
 
     // IRR Performance Target Check
     let irrOk = true;
     const valuationObj = cd["valuation"]?.find((item: any) => item.line_item === "Valuation Metrics");
     const actualIrr = valuationObj?.values_by_period?.["IRR (%)"];
-    if (actualIrr !== undefined && Number(actualIrr) <= 0) {
+    if (actualIrr === undefined || actualIrr === null || !Number.isFinite(Number(actualIrr))) {
+      irrOk = false;
+      errors.push("Not Verified: IRR could not be computed.");
+    } else if (Number(actualIrr) <= 0) {
       irrOk = false;
       errors.push(`Financial Warning: Project yields a negative IRR of ${Number(actualIrr).toFixed(2)}%`);
     }
 
-    const passed = isBalanced && dscrOk && irrOk;
+    const passed = revenueOk && isBalanced && dscrOk && irrOk;
 
-    return { passed, isBalanced, dscrOk, irrOk, errors };
+    return { passed, isBalanced, dscrOk, irrOk, revenueOk, errors };
   }, [cd, hasData]);
 
   // ── Loading ──────────────────────────────────────────────────────────────

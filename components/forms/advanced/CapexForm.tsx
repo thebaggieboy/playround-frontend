@@ -67,13 +67,17 @@ export function CapexForm({
     updateFormData('customCapexItems', newItems)
   }
 
-  // Calculate Hard Costs
+  // Calculate Hard Costs (FE-9: unified formula matching backend & DebtForm)
   let hardCosts = 0
-  hardCosts += Number(formData.landValue ?? 0)
-  hardCosts += Number(formData.buildingCivilWorks ?? 0)
-  hardCosts += Number(formData.plantMachineryEquipment ?? 0)
-  hardCosts += Number(formData.ffeFurnitureFixtures ?? 0)
+  hardCosts += Number(formData.landValue ?? formData.landCost ?? 0)
+  hardCosts += Number(formData.buildingCivilWorks ?? formData.constructionBuildingCost ?? 0)
+  hardCosts += Number(formData.plantMachineryEquipment ?? formData.equipmentMachineryCost ?? 0)
+  hardCosts += Number(formData.ffeFurnitureFixtures ?? formData.ffeCost ?? 0)
   hardCosts += Number(formData.vehiclesItEquipment ?? 0)
+  hardCosts += Number(formData.carpark_cost ?? formData.multiStoreyCarParkCost ?? 0)
+  hardCosts += Number(formData.amenities_cost ?? formData.amenitiesCost ?? 0)
+  hardCosts += Number(formData.apartment_construction_cost ?? formData.apartmentConstruction ?? 0)
+  hardCosts += Number(formData.hotel_commercial_cost ?? formData.hotelCommercialConstruction ?? 0)
   
   customCapexItems.forEach((item: any) => {
     if (item.category === "Construction" || item.category === "Equipment" || item.category === "Land") {
@@ -81,8 +85,13 @@ export function CapexForm({
     }
   })
 
-  // Calculate Soft Costs
-  let softCosts = 0
+  // Calculate Soft Costs (percentage + fixed dollar amounts)
+  const softCostPct =
+    Number(formData.contingencyPct ?? formData.contingency ?? 0)
+    + Number(formData.professionalFeesPct ?? formData.professionalFees ?? 0)
+    + Number(formData.permitsApprovalsPct ?? formData.permitsApprovals ?? 0)
+    + Number(formData.vatOnConstructionPct ?? formData.vatOnConstruction ?? 0)
+  let softCosts = hardCosts * softCostPct / 100
   softCosts += Number(formData.projectContingency ?? 0)
   softCosts += Number(formData.preOperatingExpenses ?? 0)
   
@@ -104,6 +113,14 @@ export function CapexForm({
   const ddY5 = Number(formData.drawdownYear5 ?? 0)
   const totalDrawdown = ddY1 + ddY2 + ddY3 + ddY4 + ddY5
   const drawdownValid = Math.abs(totalDrawdown - 100) < 0.01
+  const constructionMonths = Number(formData.constructionDurationMonths ?? 0)
+  const constructionYears = Math.max(
+    constructionMonths > 0 ? Math.ceil(constructionMonths / 12) : 1,
+    1,
+  )
+  const drawdownArray = [ddY1, ddY2, ddY3, ddY4, ddY5]
+  const lastNonZeroDrawdownYear = drawdownArray.reduce((last, pct, idx) => (pct > 0 ? idx + 1 : last), 0)
+  const drawdownWithinPeriod = lastNonZeroDrawdownYear <= constructionYears
 
   // Funding gap validation
   const equityPct = Number(formData.equityPercentage ?? 0)
@@ -156,10 +173,14 @@ export function CapexForm({
             <InputField label="Vehicles & IT Equipment" type="number" prefix="$" tooltip="Enter project-specific vehicle and IT equipment costs." value={formData?.vehiclesItEquipment ?? ""} onChange={(val) => updateFormData('vehiclesItEquipment', Number(val))} />
             <InputField label="Project Contingency" type="number" prefix="$" tooltip="Enter a fixed contingency amount. Do not duplicate the percentage contingency below." value={formData?.projectContingency ?? ""} onChange={(val) => updateFormData('projectContingency', Number(val))} />
             <InputField label="Pre-Operating Expenses" type="number" prefix="$" tooltip="Enter project-specific expenses incurred before operations begin." value={formData?.preOperatingExpenses ?? ""} onChange={(val) => updateFormData('preOperatingExpenses', Number(val))} />
-            <InputField label="Initial Working Capital" type="number" prefix="$" tooltip="Enter initial working capital only when it is not already included in the working-capital schedule." value={formData?.initialWorkingCapitalAmount ?? ""} onChange={(val) => updateFormData('initialWorkingCapitalAmount', Number(val))} />
+            <InputField label="Initial Working Capital (Fixed $)" type="number" prefix="$" tooltip="Enter a fixed dollar initial working capital only when it is not already covered by the % of Year 1 OpEx input on the Working Capital tab." value={formData?.initialWorkingCapitalAmount ?? ""} onChange={(val) => updateFormData('initialWorkingCapitalAmount', Number(val))} />
           </>
         )}
         <InputField label="Replacement Capex (% of Revenue)" type="number" suffix="%" defaultValue="0" tooltip="Annual sustaining/replacement capital expenditure expressed as a percentage of revenue. Defaults to 0%." value={formData?.replacementCapex ?? formData?.replacement_capex_pct_revenue ?? 0} onChange={(val) => updateFormData('replacementCapex', Number(val))} />
+        <InputField label="Contingency (% of Hard Costs)" type="number" suffix="%" defaultValue="0" tooltip="Percentage contingency added to hard costs. Do not duplicate the fixed Project Contingency amount." value={formData?.contingencyPct ?? 0} onChange={(val) => updateFormData('contingencyPct', Number(val))} />
+        <InputField label="Professional Fees (%)" type="number" suffix="%" defaultValue="0" tooltip="Engineering, legal, and design fees expressed as a percentage of hard costs." value={formData?.professionalFeesPct ?? 0} onChange={(val) => updateFormData('professionalFeesPct', Number(val))} />
+        <InputField label="Permits & Approvals (%)" type="number" suffix="%" defaultValue="0" tooltip="Regulatory permits, licensing, and approvals expressed as a percentage of hard costs." value={formData?.permitsApprovalsPct ?? 0} onChange={(val) => updateFormData('permitsApprovalsPct', Number(val))} />
+        <InputField label="VAT on Construction (%)" type="number" suffix="%" defaultValue="0" tooltip="Value added tax on construction hard costs." value={formData?.vatOnConstructionPct ?? 0} onChange={(val) => updateFormData('vatOnConstructionPct', Number(val))} />
       </div>
 
       {/* Custom CAPEX Components */}
@@ -233,6 +254,12 @@ export function CapexForm({
           <p className="text-xs text-red-500 mt-2 flex items-center gap-1">
             <AlertCircle className="w-3 h-3" />
             Drawdown schedule must sum to exactly 100%. Current sum: {totalDrawdown.toFixed(1)}%.
+          </p>
+        )}
+        {!drawdownWithinPeriod && (
+          <p className="text-xs text-red-500 mt-2 flex items-center gap-1">
+            <AlertCircle className="w-3 h-3" />
+            Drawdown schedule extends to Year {lastNonZeroDrawdownYear}, which exceeds the {constructionYears}-year construction period ({constructionMonths} months).
           </p>
         )}
       </div>

@@ -34,6 +34,7 @@ export function DebtForm({
     amount(formData.buildingCivilWorks, formData.constructionBuildingCost),
     amount(formData.plantMachineryEquipment, formData.equipmentMachineryCost),
     amount(formData.ffeFurnitureFixtures, formData.ffeCost),
+    amount(formData.vehiclesItEquipment),
     amount(formData.carpark_cost, formData.multiStoreyCarParkCost),
     amount(formData.amenities_cost, formData.amenitiesCost),
     amount(formData.apartment_construction_cost, formData.apartmentConstruction),
@@ -45,11 +46,13 @@ export function DebtForm({
     amount(formData.permitsApprovalsPct, formData.permitsApprovals),
     amount(formData.vatOnConstructionPct, formData.vatOnConstruction),
   ].reduce((total, percentage) => total + percentage, 0)
-  const totalProjectCost = hardCosts * (1 + softCostPct / 100)
+  const fixedSoftCosts = amount(formData.projectContingency) + amount(formData.preOperatingExpenses)
+  const totalProjectCost = hardCosts * (1 + softCostPct / 100) + fixedSoftCosts
   const equityPercentage = amount(formData.equityPercentage)
   const debtPercentage = amount(formData.debtPercentage)
   const equityAmount = totalProjectCost * equityPercentage / 100
   const debtAmount = totalProjectCost * debtPercentage / 100
+  const allInInterestRate = amount(formData?.baseRateValue) + amount(formData?.interestMarginSpread)
 
   const handleAddTranche = () => {
     if (customDebtTranches.length < 5) {
@@ -109,7 +112,7 @@ export function DebtForm({
             <InputField label="Base Rate" type="select" options={["SOFR", "MPR", "LIBOR", "Prime Rate", "Other"]} defaultValue="SOFR" tooltip="The reference benchmark rate (e.g., SOFR for US Dollars)." value={formData?.baseRate} onChange={(val) => updateFormData('baseRate', val)} />
             <InputField label="Base Rate Value" type="number" suffix="%" defaultValue="5.0" tooltip="The current percentage value of the selected benchmark rate." value={formData?.baseRateValue} onChange={(val) => updateFormData('baseRateValue', Number(val))} />
             <InputField label="Interest Margin/Spread" type="number" suffix="%" defaultValue="3.5" tooltip="The additional interest percentage added by the lender over the base rate." value={formData?.interestMarginSpread} onChange={(val) => updateFormData('interestMarginSpread', Number(val))} />
-            <InputField label="All-in Interest Rate" type="number" suffix="%" defaultValue="8.5" calculated tooltip="The total effective interest rate (Base Rate + Margin)." value={formData?.allInInterestRate} onChange={(val) => updateFormData('allInInterestRate', Number(val))} />
+            <InputField label="All-in Interest Rate" type="number" suffix="%" defaultValue="8.5" calculated tooltip="The total effective interest rate (Base Rate + Margin)." value={allInInterestRate} />
             <InputField label="Loan Tenor" type="number" suffix="years" defaultValue="15" tooltip="The total duration of the loan from first drawdown to final repayment." value={formData?.loanTenor} onChange={(val) => updateFormData('loanTenor', Number(val))} />
           </div>
         </div>
