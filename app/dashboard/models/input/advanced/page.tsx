@@ -187,6 +187,16 @@ function getIncompleteInputs(formData: FormData): IncompleteInput[] {
     const value = Number(formData[field])
     if (!Number.isFinite(value) || value <= 0) missing.push({ section, label })
   }
+  if (
+    formData.operationsStartDate
+    && formData.constructionEndDate
+    && formData.operationsStartDate < formData.constructionEndDate
+  ) {
+    missing.push({
+      section: "Project information",
+      label: "Operations start date cannot be earlier than construction completion date",
+    })
+  }
 
   const equityPercentage = Number(formData.equityPercentage)
   const debtPercentage = Number(formData.debtPercentage)
@@ -722,6 +732,7 @@ function scenarioInputsToFormData(scenario: ApiRecord): Partial<FormData> {
       year_1_drawdown_pct: ["drawdownYear1"],
       year_2_drawdown_pct: ["drawdownYear2"],
       year_3_drawdown_pct: ["drawdownYear3"],
+      initial_working_capital: ["initialWorkingCapitalAmount"],
       replacement_capex_pct_revenue: ["replacement_capex_pct_revenue", "replacementCapex"],
       expansion_capex: ["expansion_capex", "expansionCapexIfApplicable"],
     }),
@@ -1471,6 +1482,8 @@ export default function InputModelPage() {
         corporate_income_tax_rate: formData.corporateIncomeTaxRate,
         tax_holiday_years: formData.taxHolidayPeriod ?? formData.taxHolidayYears ?? 0,
         tax_holiday_rate: (formData as any).taxHolidayRate ?? 0,
+        tax_holiday_start_date: (formData as any).taxHolidayStartDate || null,
+        tax_holiday_end_date: (formData as any).taxHolidayEndDate || null,
         minimum_tax_rate: formData.minimumTaxRate ?? 0.5,
         vat_sales_tax_rate: formData.vatSalesTaxRate,
         wht_dividends: formData.whtOnDividends ?? formData.whtDividends ?? 10.0,
@@ -1494,68 +1507,82 @@ export default function InputModelPage() {
         wc_funding_source: formData.workingCapitalFunding || "From Equity",
         wc_reserve_account: formData.wcReserveAccount === "Yes",
       },
-      depreciation_schedules: (formData.assetClassDepreciation?.length ?? 0) > 0
-        ? formData.assetClassDepreciation ?? []
-        : (() => {
-            const overrideLife = Number(formData.overallWeightedAverageLife)
-            const hasCustomLife = Number.isFinite(overrideLife) && overrideLife > 0
+      depreciation_schedules: (() => {
+            const customClasses = (formData as any).customAssetClasses as Array<any> | undefined
+            const lifeFor = (keywords: string[], fallback: number) => {
+              if (Array.isArray(customClasses)) {
+                const match = customClasses.find((c) =>
+                  keywords.some((kw) => String(c?.name ?? "").toLowerCase().includes(kw)),
+                )
+                const matchedLife = Number(match?.usefulLife)
+                if (Number.isFinite(matchedLife) && matchedLife > 0) return matchedLife
+              }
+              return fallback
+            }
+            const landValue = Number(formData.landValue ?? formData.landCost ?? 0)
+            const buildingValue = Number(formData.buildingCivilWorks ?? formData.constructionBuildingCost ?? 0)
+            const equipmentValue = Number(formData.plantMachineryEquipment ?? formData.equipmentMachineryCost ?? 0)
+            const ffeValue = Number(formData.ffeFurnitureFixtures ?? formData.ffeCost ?? 0)
+            const vehiclesValue = Number(formData.vehiclesItEquipment ?? 0)
+            const hardTotal = landValue + buildingValue + equipmentValue + ffeValue + vehiclesValue
+            const pctContingencyValue = hardTotal * Number(formData.contingencyPct ?? 0) / 100
+            const contingencyValue = Number(formData.projectContingency ?? 0) + pctContingencyValue
+            const preOpValue = Number(formData.preOperatingExpenses ?? 0)
+
             const schedules: Array<Record<string, unknown>> = [
               {
                 asset_category: "land",
                 depreciation_method: "straight_line",
-                asset_value: formData.landValue ?? formData.landCost ?? 0,
+                asset_value: landValue,
                 useful_life_years: 0,
                 residual_value_pct: 100,
               },
               {
                 asset_category: "buildings",
                 depreciation_method: mappedDefaultDepMethod,
-                asset_value: formData.buildingCivilWorks ?? formData.constructionBuildingCost ?? 0,
-                useful_life_years: hasCustomLife ? overrideLife : 40,
+                asset_value: buildingValue,
+                useful_life_years: lifeFor(["building", "civil", "structure"], 40),
                 residual_value_pct: 10,
               },
               {
                 asset_category: "equipment",
                 depreciation_method: mappedDefaultDepMethod,
-                asset_value: formData.plantMachineryEquipment ?? formData.equipmentMachineryCost ?? 0,
-                useful_life_years: hasCustomLife ? overrideLife : 15,
+                asset_value: equipmentValue,
+                useful_life_years: lifeFor(["equip", "plant", "machin"], 15),
                 residual_value_pct: 5,
               },
               {
                 asset_category: "ffe",
                 depreciation_method: mappedDefaultDepMethod,
-                asset_value: formData.ffeFurnitureFixtures ?? formData.ffeCost ?? 0,
-                useful_life_years: hasCustomLife ? overrideLife : 7,
+                asset_value: ffeValue,
+                useful_life_years: lifeFor(["ffe", "ff&e", "furniture", "fixture"], 7),
                 residual_value_pct: 0,
               },
             ]
-            const vehiclesValue = Number(formData.vehiclesItEquipment ?? 0)
             if (vehiclesValue > 0) {
               schedules.push({
                 asset_category: "vehicles_it",
                 depreciation_method: mappedDefaultDepMethod,
                 asset_value: vehiclesValue,
-                useful_life_years: hasCustomLife ? overrideLife : 5,
+                useful_life_years: lifeFor(["vehicle", "it", "computer"], 5),
                 residual_value_pct: 0,
               })
             }
-            const contingencyValue = Number(formData.projectContingency ?? 0)
             if (contingencyValue > 0) {
               schedules.push({
                 asset_category: "project_contingency",
                 depreciation_method: mappedDefaultDepMethod,
                 asset_value: contingencyValue,
-                useful_life_years: hasCustomLife ? overrideLife : 15,
+                useful_life_years: lifeFor(["contingency"], 15),
                 residual_value_pct: 0,
               })
             }
-            const preOpValue = Number(formData.preOperatingExpenses ?? 0)
             if (preOpValue > 0) {
               schedules.push({
                 asset_category: "pre_operating",
                 depreciation_method: mappedDefaultDepMethod,
                 asset_value: preOpValue,
-                useful_life_years: hasCustomLife ? overrideLife : 5,
+                useful_life_years: lifeFor(["pre-op", "preop", "pre operating"], 5),
                 residual_value_pct: 0,
               })
             }
@@ -1577,7 +1604,7 @@ export default function InputModelPage() {
         exit_year: formData.exitYear,
         exit_multiple_ev_ebitda: formData.exitMultipleEvEbitda,
         terminal_growth_rate_pct: formData.terminalGrowthRate ?? formData.terminalGrowthRatePct,
-        discount_rate_npv_pct: formData.discountRateForNpv ?? formData.discountRateNpvPct,
+        discount_rate_npv_pct: formData.discountRateWacc ?? formData.discountRateForNpv ?? formData.discountRateNpvPct,
         target_irr_pct: formData.targetIrr ?? formData.targetIrrPct,
         pe_multiple: formData.pEMultiple ?? 12.0,
         price_book_multiple: formData.priceBookMultiple ?? 2.5,

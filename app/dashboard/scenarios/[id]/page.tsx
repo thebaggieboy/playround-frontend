@@ -101,8 +101,19 @@ export default function ScenarioDetailPage() {
     const fetchScenarioData = async () => {
         setIsLoading(true)
         try {
-            const headers = { 'Authorization': `JWT ${getAuthToken()}` }
+            const authToken = getAuthToken()
+            if (!authToken) {
+                toast({ title: "Session Expired", description: "Please sign in again to view this scenario.", variant: "destructive" })
+                router.push('/signin')
+                return
+            }
+            const headers = { 'Authorization': `JWT ${authToken}` }
             const scenarioRes = await fetch(`${API_BASE_URL}/scenarios/${id}/`, { headers })
+            if (scenarioRes.status === 401 || scenarioRes.status === 403) {
+                toast({ title: "Session Expired", description: "Please sign in again to continue.", variant: "destructive" })
+                router.push('/signin')
+                return
+            }
             if (!scenarioRes.ok) throw new Error('Failed to fetch scenario details')
             const scenarioData = await scenarioRes.json()
             setScenario(scenarioData)
@@ -829,7 +840,11 @@ export default function ScenarioDetailPage() {
                                             <div key={key} className="space-y-1">
                                                 <p className="text-sm text-muted-foreground">{key}</p>
                                                 <p className="text-xl font-bold">
-                                                    {key.includes('%') ? formatPercent(value as number)
+                                                    {value === null || value === undefined ? 'n/a'
+                                                        : key.includes('%') ? formatPercent(value as number)
+                                                        : key.includes('(Years)') ? `${formatNumber(value as number)} yrs`
+                                                        : key.includes('Year') ? String(value)
+                                                        : key.includes('(x)') || key.includes('MOIC') ? `${formatNumber(value as number)}x`
                                                         : formatCurrency(value as number)}
                                                 </p>
                                             </div>

@@ -135,8 +135,9 @@ export function RevenueForm({
               <InputField
                 label="Revenue Model Type"
                 type="select"
-                options={getIndustryRevenueModelTypes(industrySector, industrySubType)}
-                value={revModelType}
+                options={["Volume × Price", "Unit Sales"]}
+                tooltip="Only revenue models supported by the calculation engine are shown. Additional sector-specific adapters are scheduled in P3."
+                value={["Volume × Price", "Unit Sales"].includes(revModelType) ? revModelType : "Volume × Price"}
                 onChange={(value) => updateRevenueProduct(idx, 'revenueModelType', value)}
               />
 
