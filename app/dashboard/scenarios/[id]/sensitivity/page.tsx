@@ -18,7 +18,7 @@ import {
 import { useSelector } from "react-redux"
 import { selectToken } from "@/features/token/tokenSlice"
 
-import { API_BASE_URL } from "@/lib/api"
+import { API_BASE_URL, apiFetch } from "@/lib/api"
 
 const INPUT_VARIABLES = [
     { key: "revenue_growth", label: "Revenue Growth Rate", unit: "%" },
@@ -77,8 +77,8 @@ export default function SensitivityPage() {
         const fetchData = async () => {
             try {
                 const [scenarioRes, resultsRes] = await Promise.all([
-                    fetch(`${API_BASE_URL}/scenarios/${id}/`, { headers }),
-                    fetch(`${API_BASE_URL}/results/by_scenario/?scenario_id=${id}`, { headers }),
+                    apiFetch(`/scenarios/${id}/`, {}, token),
+                    apiFetch(`/results/by_scenario/?scenario_id=${id}`, {}, token),
                 ])
                 if (scenarioRes.ok) setScenario(await scenarioRes.json())
                 if (resultsRes.ok) setResults(await resultsRes.json())

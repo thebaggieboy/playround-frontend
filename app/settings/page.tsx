@@ -87,7 +87,6 @@ export default function SettingsPage() {
         }
 
         const data = await response.json()
-        console.log("Fetched users:", data)
 
         // Filter user by email or id
         let filteredUser = null
@@ -243,7 +242,6 @@ export default function SettingsPage() {
       }
 
       const updatedUser = await response.json()
-      console.log("Updated user:", updatedUser)
       
       // Update local state and Redux
       setCurrentUser(updatedUser)

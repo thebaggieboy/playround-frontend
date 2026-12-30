@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { InputField } from "./InputField"
 import { CustomParametersPanel } from "./CustomParametersPanel"
+import { TimeSeriesGrid } from "./TimeSeriesGrid"
 import { motion, AnimatePresence } from "framer-motion"
 import { getIndustryFormCopy } from "./IndustryConfig"
 
@@ -57,7 +58,7 @@ export function MacroForm({
         <InputField label="Number Format" type="select" options={["1,234.56", "1.234,56"]} value={formData?.numberFormat || "1,234.56"} tooltip="Choose the thousands and decimal separators used in numeric fields." onChange={(value) => updateFormData('numberFormat', value)} />
         <InputField label="Decimal Places" type="select" options={["0", "2", "4", "6"]} value={String(formData?.numberDecimalPlaces ?? 4)} tooltip="Maximum decimal places shown when a numeric field is not being edited." onChange={(value) => updateFormData('numberDecimalPlaces', Number(value))} />
         <InputField label="Base Year" type="number" tooltip="The first year of the financial model (Year 0/1)." value={formData?.baseYear} defaultValue="2025" onChange={(value) => updateFormData('baseYear', Number(value))} />
-        <InputField label="Periodicity" type="select" options={["Monthly", "Quarterly", "Semi-Annually", "Annually"]} defaultValue="Annually" value={formData?.periodicity} tooltip="The time frequency for generated financial reports (e.g., Annual vs Quarterly updates)." onChange={(value) => updateFormData('periodicity', value)} />
+        <InputField label="Periodicity" type="select" options={["Annually"]} defaultValue="Annually" value="Annually" tooltip="Forecast time frequency. The calculation engine currently supports annual forecasts only; sub-annual periodicity is planned for a future release." onChange={(value) => updateFormData('periodicity', value)} />
         <InputField label="Number of Years in Model" type="number" value={formData?.numberOfYears} onChange={(value) => updateFormData('numberOfYears', Number(value))} defaultValue="28" tooltip="Total forecast horizon for the project evaluation." />
         <InputField label="Model Tolerance" type="number" defaultValue="0.001" value={formData?.modelTolerance} onChange={(value) => updateFormData('modelTolerance', Number(value))} tooltip="Maximum allowable error margin for balance sheet balancing." />
       </div>
@@ -72,6 +73,15 @@ export function MacroForm({
         </div>
       </div>
 
+      <TimeSeriesGrid
+        title="Year-by-Year Time-Series Drivers"
+        description="Optional annual overrides for inflation paths, commodity price decks, production ramp-up curves, and per-train start/utilisation profiles (first 10 forecast years shown)."
+        baseYear={Number(formData?.baseYear) || 2025}
+        numberOfYears={Number(formData?.numberOfYears) || 10}
+        rows={Array.isArray(formData?.timeSeriesDrivers) ? formData.timeSeriesDrivers : []}
+        onChange={(rows) => updateFormData('timeSeriesDrivers', rows)}
+      />
+
       {isStandardOrExpert && (
         <div className="pt-6 border-t border-border mt-6">
           <div className="flex items-center justify-between mb-4">
@@ -79,6 +89,9 @@ export function MacroForm({
               <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <Plus className="w-4 h-4 text-primary" />
                 Custom Macro Drivers
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+                  Saved only — not yet modeled
+                </span>
               </h4>
               <p className="text-xs text-muted-foreground mt-1">Define custom indices (e.g. Brent Crude, FX Forward Curves) that can be referenced in the model.</p>
             </div>
@@ -114,6 +127,15 @@ export function MacroForm({
           </div>
         </div>
       )}
+
+      <TimeSeriesGrid
+        title="Year-by-Year Time-Series Drivers"
+        description="Optional annual overrides for inflation paths, commodity price decks, production ramp-up curves, and per-train start/utilisation profiles (first 10 forecast years shown)."
+        baseYear={Number(formData?.baseYear) || 2025}
+        numberOfYears={Number(formData?.numberOfYears) || 10}
+        rows={Array.isArray(formData?.timeSeriesDrivers) ? formData.timeSeriesDrivers : []}
+        onChange={(rows) => updateFormData('timeSeriesDrivers', rows)}
+      />
 
       {isStandardOrExpert && (
         <motion.div

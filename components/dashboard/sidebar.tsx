@@ -11,8 +11,7 @@ import {
 import { useState, useEffect } from "react"
 import { usePathname } from "next/navigation"
 import { useDispatch } from "react-redux"
-import { setToken } from "@/features/token/tokenSlice"
-import { setUser } from "@/features/user/userSlice"
+import logoutUser from "@/lib/logoutUser"
 import { useTheme } from "next-themes"
 
 const menuItems = [
@@ -62,13 +61,8 @@ export default function DashboardSidebar() {
   const closeSidebar = () => setIsOpen(false)
 
   const handleLogout = () => {
-    try {
-      document.cookie = ""
-      dispatch(setToken(null))
-      dispatch(setUser(null))
-    } catch (error) {
-      console.log(error)
-    }
+    closeSidebar()
+    logoutUser(dispatch, "/signin")
   }
 
   const isActive = (href: string) => pathname === href

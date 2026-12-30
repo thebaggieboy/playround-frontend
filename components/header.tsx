@@ -13,9 +13,10 @@ import { ChevronDown, Menu, X, Activity, PieChart, LineChart, Cpu, FileDown, Inf
 import Link from "next/link"
 import { useState } from "react"
 import { useDispatch, useSelector } from "react-redux"
-import { selectUser, setUser } from "../features/user/userSlice"
+import { selectUser } from "../features/user/userSlice"
 import { useRouter } from "next/navigation"
-import { selectToken, setToken } from "@/features/token/tokenSlice"
+import { selectToken } from "@/features/token/tokenSlice"
+import logoutUser from "@/lib/logoutUser"
 import { motion, AnimatePresence } from "framer-motion"
 
 const solutions = [
@@ -89,15 +90,8 @@ export function Header() {
   const [companyOpen, setCompanyOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
-  async function logout() {
-    try {
-      document.cookie = ""
-      dispatch(setToken(null))
-      dispatch(setUser(null))
-      router.push("/signin")
-    } catch (error) {
-      console.log(error)
-    }
+  function logout() {
+    logoutUser(dispatch, "/signin")
   }
 
   return (

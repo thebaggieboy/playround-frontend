@@ -14,15 +14,17 @@ import { useToast } from "@/hooks/use-toast"
 import Link from 'next/link'
 import { motion } from "framer-motion"
 
-import { API_BASE_URL } from "@/lib/api"
+import { API_BASE_URL, apiFetch } from "@/lib/api"
 
 interface ModelData {
   id: string
   name: string
   description?: string
   category?: string
+  status?: string
   created_at?: string
   updated_at?: string
+  last_calculated_at?: string | null
   model_type?: string
   type?: string
 }
@@ -50,11 +52,7 @@ export default function ModelsPage() {
   const fetchModels = async () => {
     setIsLoading(true)
     try {
-      const response = await fetch(`${API_BASE_URL}/models/`, {
-        headers: {
-          'Authorization': `JWT ${getAuthToken()}`
-        }
-      })
+      const response = await apiFetch(`/models/`, {}, token)
 
       if (!response.ok) throw new Error('Failed to fetch models')
 
@@ -171,6 +169,9 @@ export default function ModelsPage() {
                   category={model.category || "Financial"}
                   lastModified={model.updated_at ? new Date(model.updated_at).toLocaleDateString() : (model.created_at ? new Date(model.created_at).toLocaleDateString() : "Recently")}
                   type={model.model_type === "template" || model.type === "template" ? "template" : "custom"}
+                  status={model.status}
+                  lastCalculatedAt={model.last_calculated_at}
+                  updatedAt={model.updated_at}
                 />
               ))}
             </div>

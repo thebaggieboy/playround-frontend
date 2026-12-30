@@ -142,6 +142,15 @@ export function RevenueForm({
               />
 
               <InputField
+                label="Seasonality Pattern"
+                type="select"
+                options={["None", "Quarterly Peaks", "Summer Peak", "Winter Peak", "Custom"]}
+                tooltip="Per-product seasonality adjustment applied to this revenue stream."
+                value={product.seasonalityPattern || formData?.seasonalityPattern || "None"}
+                onChange={(value) => updateRevenueProduct(idx, 'seasonalityPattern', value)}
+              />
+
+              <InputField
                 label={industrySector === "Energy & Power" ? "Generation / Discharge / Product Unit" : industrySector === "Mining and Natural Resources" ? "Ore / Saleable Product Unit" : industrySector === "Healthcare" ? "Clinical Service Unit" : industrySector === "Real Estate" ? "Property / Area Unit" : "Sales / Service Unit"}
                 type="select"
                 tooltip={`The controlled ${industrySubType || industrySector} unit used to quantify revenue volume or service delivery.`}

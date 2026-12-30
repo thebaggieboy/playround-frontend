@@ -26,7 +26,7 @@ const INDUSTRY_ICONS: Record<string, { icon: any; color: string; bg: string }> =
   general: { icon: Box, color: "text-indigo-600", bg: "bg-indigo-100 dark:bg-indigo-900/30" },
 }
 
-import { API_BASE_URL } from "@/lib/api"
+import { API_BASE_URL, apiFetch } from "@/lib/api"
 
 export default function TemplatesPage() {
   const router = useRouter()
@@ -50,9 +50,7 @@ export default function TemplatesPage() {
     const fetchTemplates = async () => {
       try {
         setIsLoading(true)
-        const res = await fetch(`${API_BASE_URL}/templates/`, {
-          headers: { 'Authorization': `JWT ${token}` }
-        });
+        const res = await apiFetch(`/templates/`, {}, token);
         if (res.ok) {
           const data = await res.json()
           if (isMounted) {

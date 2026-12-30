@@ -24,8 +24,7 @@ const useUpdateProfileData = (url, id, successCallback, actionFn) => {
                 const data = await res.json()
 
                 if (res.status >= 200 && res.status <= 209) {
-                   
-                    console.log("Update Successful! ")
+                    return data
                 }
 
                 const err = { ...data }
@@ -33,12 +32,10 @@ const useUpdateProfileData = (url, id, successCallback, actionFn) => {
                 throw { err }
 
             } catch (error) {
-                console.log(error)
+                throw error
             }
         },
         onSuccess: (data) => {
-            console.log(data)
-            console.log(user[0]?.id, user[0].user_type)
             queryClient.setQueryData(["profile", user[0]?.id, user[0]?.user_type], (old) => {
                 return { ...old, ...data }
             })

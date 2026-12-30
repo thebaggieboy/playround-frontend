@@ -8,7 +8,6 @@ export function Onboarding() {
 
   const handleContinue = () => {
     if (selected) {
-      console.log("[v0] User selected:", selected)
       // Handle navigation or state update here
     }
   }

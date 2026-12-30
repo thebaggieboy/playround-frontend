@@ -73,7 +73,13 @@ import {
 } from "../../../../../components/forms/advanced/IndustryConfig"
 // API Configuration
 import { API_BASE_URL } from "@/lib/api"
-import { fetchParameterLibrary, type ParameterLibraryResponse } from "@/lib/library"
+import {
+  fetchParameterLibrary,
+  getRequiredFormFieldsFromLibrary,
+  hydrateScenarioFromLibrary,
+  buildSectionPayloadFromLibrary,
+  type ParameterLibraryResponse,
+} from "@/lib/library"
 
 
 
@@ -156,22 +162,56 @@ const isIncompleteValue = (value: unknown) => {
   return false
 }
 
-function getIncompleteInputs(formData: FormData): IncompleteInput[] {
+function getIncompleteInputs(
+  formData: FormData,
+  serverLibrary: ParameterLibraryResponse | null = null,
+): IncompleteInput[] {
   const missing: IncompleteInput[] = []
   const sectionByField = new Map(
     FORM_SECTIONS.flatMap(({ name, fields }) => fields.map((field) => [field, name] as const)),
   )
 
-  for (const [field, section] of sectionByField.entries()) {
-    if (field === "industryLibraryInputs" || field === "revenueProducts") continue
-    if (field.startsWith("templateOpex_")) continue
-    if (OPTIONAL_FORM_FIELDS.has(field)) continue
+  const sectionDisplayByApi: Record<string, string> = {
+    project_info: "Project information",
+    macro_assumptions: "Macro assumptions",
+    revenue_products: "Revenue",
+    operating_expenses: "Operating expenses",
+    capital_expenditure: "Capital expenditure",
+    debt_financing: "Debt & financing",
+    tax_assumptions: "Tax",
+    working_capital: "Working capital",
+    dividend_policy: "Dividend policy",
+    exit_valuation: "Valuation",
+  }
+  const libraryRequired = getRequiredFormFieldsFromLibrary(serverLibrary, formData.industrySector)
+  const fieldsToValidate: Array<{ field: string; section: string; label: string }> =
+    libraryRequired.length > 0
+      ? libraryRequired
+          .filter(
+            (item) =>
+              item.formField !== "constructionDrawdownSchedule" &&
+              !OPTIONAL_FORM_FIELDS.has(item.formField) &&
+              !(formData.industrySector !== "Real Estate" && item.formField === "preSalesOffPlanPct"),
+          )
+          .map((item) => ({
+            field: item.formField,
+            section: sectionDisplayByApi[item.section] ?? sectionByField.get(item.formField) ?? "Additional model inputs",
+            label: item.label,
+          }))
+      : Array.from(sectionByField.entries())
+          .filter(
+            ([field]) =>
+              field !== "industryLibraryInputs" &&
+              field !== "revenueProducts" &&
+              !field.startsWith("templateOpex_") &&
+              !OPTIONAL_FORM_FIELDS.has(field),
+          )
+          .map(([field, section]) => ({ field, section, label: humanizeInputName(field) }))
+
+  for (const { field, section, label } of fieldsToValidate) {
     const value = (formData as unknown as Record<string, unknown>)[field]
     if (isIncompleteValue(value)) {
-      missing.push({
-        section,
-        label: humanizeInputName(field),
-      })
+      missing.push({ section, label })
     }
   }
 
@@ -307,16 +347,28 @@ function getIncompleteInputs(formData: FormData): IncompleteInput[] {
   return missing
 }
 
-function getIncompleteInputCount(formData: FormData) {
-  const missing = getIncompleteInputs(formData)
-  const requiredFields = FORM_SECTIONS
-    .flatMap(({ fields }) => fields)
-    .filter((field) =>
-      field !== "industryLibraryInputs" &&
-      field !== "revenueProducts" &&
-      !field.startsWith("templateOpex_") &&
-      !OPTIONAL_FORM_FIELDS.has(field),
-    )
+function getIncompleteInputCount(
+  formData: FormData,
+  serverLibrary: ParameterLibraryResponse | null = null,
+) {
+  const missing = getIncompleteInputs(formData, serverLibrary)
+  const libRequired = getRequiredFormFieldsFromLibrary(serverLibrary, formData.industrySector)
+  const requiredFields = libRequired.length > 0
+    ? libRequired
+        .map((item) => item.formField)
+        .filter((field) =>
+          field !== "constructionDrawdownSchedule" &&
+          !OPTIONAL_FORM_FIELDS.has(field) &&
+          !(formData.industrySector !== "Real Estate" && field === "preSalesOffPlanPct"),
+        )
+    : FORM_SECTIONS
+        .flatMap(({ fields }) => fields)
+        .filter((field) =>
+          field !== "industryLibraryInputs" &&
+          field !== "revenueProducts" &&
+          !field.startsWith("templateOpex_") &&
+          !OPTIONAL_FORM_FIELDS.has(field),
+        )
   const revenueFieldCount = formData.revenueProducts.length * 6
   const activeIndustryScope = `${formData.industrySector}:${formData.industrySubType}:`
   const activeLibraryInputs = Object.entries(formData.industryLibraryInputs)
@@ -826,6 +878,23 @@ function scenarioInputsToFormData(scenario: ApiRecord): Partial<FormData> {
   const depreciationSchedules = scenario.depreciation_schedules
   if (Array.isArray(depreciationSchedules)) {
     mapped.assetClassDepreciation = depreciationSchedules
+    const lifeMap: Record<string, string> = {
+      buildings: "lifeBuildings",
+      equipment: "lifeEquipment",
+      ffe: "lifeFfe",
+      vehicles_it: "lifeVehicles",
+      project_contingency: "lifeContingency",
+      pre_operating: "lifePreOp",
+    }
+    for (const row of depreciationSchedules) {
+      const rec = asApiRecord(row)
+      const cat = String(rec.asset_category ?? "")
+      const targetKey = lifeMap[cat]
+      const lifeVal = Number(rec.useful_life_years)
+      if (targetKey && Number.isFinite(lifeVal) && lifeVal > 0) {
+        mapped[targetKey] = lifeVal
+      }
+    }
   }
 
   for (const field of ["share_buyback_provision", "dividend_reinvestment_option", "wc_reserve_account"]) {
@@ -1014,10 +1083,10 @@ export default function InputModelPage() {
     payablesDaysDpo2: 30,
     minimumCashBalance: 1000000,
   })
-  // Calculate completion percentage based on filled fields
+  // Calculate completion percentage based on filled fields (driven by server library when loaded)
   useEffect(() => {
-    setCompletionPercentage(getIncompleteInputCount(formData).percentage)
-  }, [formData])
+    setCompletionPercentage(getIncompleteInputCount(formData, serverLibrary).percentage)
+  }, [formData, serverLibrary])
 
   useEffect(() => {
     if (showInputValidationErrors) {
@@ -1226,6 +1295,7 @@ export default function InputModelPage() {
         setFormData(previous => ({
           ...previous,
           ...scenarioInputsToFormData(scenarioData),
+          ...hydrateScenarioFromLibrary(serverLibrary, scenarioData),
           projectName: String(modelData.name ?? previous.projectName),
         }))
         setModelId(parsedModelId)
@@ -1348,6 +1418,7 @@ export default function InputModelPage() {
         hours_in_day: formData.hoursInDay ?? 24,
       },
       macro_assumptions: {
+        ...buildSectionPayloadFromLibrary(serverLibrary, "macro_assumptions", formData as unknown as Record<string, unknown>),
         reporting_currency: (formData.reportingCurrency || 'USD').split(' ')[0],
         exchange_rate_local_per_usd: formData.exchangeRate,
         base_year: formData.baseYear,
@@ -1364,6 +1435,7 @@ export default function InputModelPage() {
         revenue_opex_escalation_usd: formData.revenueOpexEscalationUsd ?? formData.revenueOpexEscalationRateUsd,
         longterm_target_inflation: formData.longtermTargetInflation ?? formData.longTermTargetInflation,
         contingency_buffer: formData.contingencyBuffer,
+        time_series_drivers: Array.isArray((formData as any).timeSeriesDrivers) ? (formData as any).timeSeriesDrivers : [],
       },
       revenue_products: formData.revenueProducts.map(product => ({
         product_order: product.productOrder,
@@ -1520,7 +1592,9 @@ export default function InputModelPage() {
       },
       depreciation_schedules: (() => {
             const customClasses = (formData as any).customAssetClasses as Array<any> | undefined
-            const lifeFor = (keywords: string[], fallback: number) => {
+            const lifeFor = (explicitField: string, keywords: string[], fallback: number) => {
+              const explicit = Number((formData as any)[explicitField])
+              if (Number.isFinite(explicit) && explicit > 0) return explicit
               if (Array.isArray(customClasses)) {
                 const match = customClasses.find((c) =>
                   keywords.some((kw) => String(c?.name ?? "").toLowerCase().includes(kw)),
@@ -1552,21 +1626,21 @@ export default function InputModelPage() {
                 asset_category: "buildings",
                 depreciation_method: mappedDefaultDepMethod,
                 asset_value: buildingValue,
-                useful_life_years: lifeFor(["building", "civil", "structure"], 40),
+                useful_life_years: lifeFor("lifeBuildings", ["building", "civil", "structure"], 40),
                 residual_value_pct: 10,
               },
               {
                 asset_category: "equipment",
                 depreciation_method: mappedDefaultDepMethod,
                 asset_value: equipmentValue,
-                useful_life_years: lifeFor(["equip", "plant", "machin"], 15),
+                useful_life_years: lifeFor("lifeEquipment", ["equip", "plant", "machin"], 15),
                 residual_value_pct: 5,
               },
               {
                 asset_category: "ffe",
                 depreciation_method: mappedDefaultDepMethod,
                 asset_value: ffeValue,
-                useful_life_years: lifeFor(["ffe", "ff&e", "furniture", "fixture"], 7),
+                useful_life_years: lifeFor("lifeFfe", ["ffe", "ff&e", "furniture", "fixture"], 7),
                 residual_value_pct: 0,
               },
             ]
@@ -1575,7 +1649,7 @@ export default function InputModelPage() {
                 asset_category: "vehicles_it",
                 depreciation_method: mappedDefaultDepMethod,
                 asset_value: vehiclesValue,
-                useful_life_years: lifeFor(["vehicle", "it", "computer"], 5),
+                useful_life_years: lifeFor("lifeVehicles", ["vehicle", "it", "computer"], 5),
                 residual_value_pct: 0,
               })
             }
@@ -1584,7 +1658,7 @@ export default function InputModelPage() {
                 asset_category: "project_contingency",
                 depreciation_method: mappedDefaultDepMethod,
                 asset_value: contingencyValue,
-                useful_life_years: lifeFor(["contingency"], 15),
+                useful_life_years: lifeFor("lifeContingency", ["contingency"], 15),
                 residual_value_pct: 0,
               })
             }
@@ -1593,7 +1667,7 @@ export default function InputModelPage() {
                 asset_category: "pre_operating",
                 depreciation_method: mappedDefaultDepMethod,
                 asset_value: preOpValue,
-                useful_life_years: lifeFor(["pre-op", "preop", "pre operating"], 5),
+                useful_life_years: lifeFor("lifePreOp", ["pre-op", "preop", "pre operating"], 5),
                 residual_value_pct: 0,
               })
             }
@@ -1665,7 +1739,7 @@ export default function InputModelPage() {
       return
     }
 
-    const incomplete = getIncompleteInputCount(formData)
+    const incomplete = getIncompleteInputCount(formData, serverLibrary)
     if (incomplete.missing.length > 0) {
       setShowInputValidationErrors(true)
       const grouped = incomplete.missing.reduce<Record<string, string[]>>((groups, input) => {
@@ -2234,7 +2308,7 @@ export default function InputModelPage() {
     { id: "downside" as ScenarioType, label: "Downside", icon: TrendingDown },
   ]
 
-  const inputValidationIssues = showInputValidationErrors ? getIncompleteInputs(formData) : []
+  const inputValidationIssues = showInputValidationErrors ? getIncompleteInputs(formData, serverLibrary) : []
   const groupedInputValidationIssues = inputValidationIssues.reduce<Record<string, string[]>>((groups, issue) => {
     groups[issue.section] = [...(groups[issue.section] ?? []), issue.label]
     return groups
@@ -2306,6 +2380,12 @@ export default function InputModelPage() {
             <BarChart3 className="w-3.5 h-3.5" />
             <span>Completion: {completionPercentage}%</span>
           </div>
+          {serverLibrary && (
+            <div className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
+              <CheckCircle className="w-3.5 h-3.5" />
+              <span>Server Library v{serverLibrary.version}</span>
+            </div>
+          )}
           {lastSaved && (
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <CheckCircle className="w-3.5 h-3.5 text-green-600" />
@@ -2467,6 +2547,7 @@ export default function InputModelPage() {
                     onProjectTypeChange={setProjectType}
                     onFetchOandaRate={fetchOandaRate}
                     isFetchingFxRate={isFetchingFxRate}
+                    serverSectors={serverLibrary?.sectors}
                   />
                   <IndustryLibraryFields formData={formData} updateFormData={updateFormData} domain="project" />
                 </>
@@ -2708,6 +2789,7 @@ function ProjectForm({
   onProjectTypeChange,
   onFetchOandaRate,
   isFetchingFxRate,
+  serverSectors,
 }: {
   formData: any
   updateFormData: (field: string, value: any) => void
@@ -2715,7 +2797,12 @@ function ProjectForm({
   onProjectTypeChange: (type: "manufacturing" | "real_estate" | "energy" | "oil_gas" | "healthcare" | "technology" | "agriculture" | "infrastructure" | "general") => void
   onFetchOandaRate: () => void
   isFetchingFxRate: boolean
+  serverSectors?: Record<string, string[]>
 }) {
+  const sectorMap = serverSectors && Object.keys(serverSectors).length > 0 ? serverSectors : INDUSTRY_SUB_TYPES
+  const sectorOptions = serverSectors && Object.keys(serverSectors).length > 0
+    ? Object.keys(serverSectors)
+    : ["Manufacturing", "Real Estate", "Energy & Power", "Oil & Gas", "Infrastructure", "Healthcare", "Agriculture", "Mining and Natural Resources", "Technology", "Other"]
   const industryCopy = getIndustryFormCopy(formData?.industrySector || "Other", formData?.industrySubType || "")
 
   return (
@@ -2735,7 +2822,9 @@ function ProjectForm({
           onChange={(value: string) => {
             updateFormData("reportingCurrency", value)
             updateFormData("fxSource", "Manual")
-            updateFormData("exchangeRate", value === "USD ($)" ? 1 : "")
+            if (!formData?.exchangeRate || Number(formData.exchangeRate) <= 0) {
+              updateFormData("exchangeRate", value === "USD ($)" ? 1 : "")
+            }
           }}
         />
         <InputField
@@ -2786,11 +2875,11 @@ function ProjectForm({
           type="select"
           value={formData?.industrySector}
           tooltip="The primary economic sector the project belongs to."
-          options={["Manufacturing", "Real Estate", "Energy & Power", "Oil & Gas", "Infrastructure", "Healthcare", "Agriculture", "Mining and Natural Resources", "Technology", "Other"]}
+          options={sectorOptions}
           defaultValue="Manufacturing"
           onChange={(val) => {
             updateFormData('industrySector', val);
-            const firstSubType = INDUSTRY_SUB_TYPES[val]?.[0] ?? "";
+            const firstSubType = sectorMap[val]?.[0] ?? "";
             updateFormData('industrySubType', firstSubType);
             const capacityUnits = getIndustryCapacityUnits(val, firstSubType);
             updateFormData('capacityUnit', capacityUnits[0] ?? "units");
@@ -2811,13 +2900,13 @@ function ProjectForm({
           }}
         />
         
-        {INDUSTRY_SUB_TYPES[formData?.industrySector || "Manufacturing"] && formData?.industrySector !== "Other" && (
+        {sectorMap[formData?.industrySector || "Manufacturing"] && formData?.industrySector !== "Other" && (
           <InputField
             label="Industry Sub-Type"
             type="select"
             value={formData?.industrySubType}
-            options={INDUSTRY_SUB_TYPES[formData?.industrySector || "Manufacturing"]}
-            defaultValue={INDUSTRY_SUB_TYPES[formData?.industrySector || "Manufacturing"][0]}
+            options={sectorMap[formData?.industrySector || "Manufacturing"]}
+            defaultValue={sectorMap[formData?.industrySector || "Manufacturing"][0]}
             onChange={(val) => {
               updateFormData('industrySubType', val);
               const capacityUnits = getIndustryCapacityUnits(formData.industrySector, val);

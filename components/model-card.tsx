@@ -15,10 +15,34 @@ interface ModelCardProps {
   lastModified: string
   type: "custom" | "template"
   isFavorite?: boolean
+  status?: string
+  lastCalculatedAt?: string | null
+  updatedAt?: string | null
 }
 
-export function ModelCard({ id, name, description, category, lastModified, type, isFavorite = false }: ModelCardProps) {
+export function ModelCard({
+  id,
+  name,
+  description,
+  category,
+  lastModified,
+  type,
+  isFavorite = false,
+  status,
+  lastCalculatedAt,
+  updatedAt,
+}: ModelCardProps) {
   const [favorite, setFavorite] = useState(isFavorite)
+  const isStale =
+    type !== "template" &&
+    (!lastCalculatedAt ||
+      (updatedAt ? new Date(updatedAt).getTime() > new Date(lastCalculatedAt).getTime() + 1000 : false))
+  const statusLabel = isStale ? "Needs Recalculation" : lastCalculatedAt ? "Calculated" : status || "Draft"
+  const statusClass = isStale
+    ? "text-amber-600 dark:text-amber-400"
+    : lastCalculatedAt
+    ? "text-emerald-600 dark:text-emerald-400"
+    : "text-foreground"
 
   return (
     <Link href={`/dashboard/models/${id}`} className="block h-full">
@@ -28,10 +52,15 @@ export function ModelCard({ id, name, description, category, lastModified, type,
           {/* Header */}
           <div className="flex items-start justify-between mb-4">
             <div className="space-y-1.5 flex-1 pr-4">
-              <div className="flex items-center gap-2 mb-1">
+              <div className="flex items-center flex-wrap gap-1.5 mb-1">
                 <span className={`text-[10px] px-2 py-0.5 rounded-sm font-semibold uppercase tracking-wider ${type === "template" ? "bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400" : "bg-primary/10 text-primary dark:bg-primary/20 dark:text-primary"}`}>
                   {type === "template" ? "Template" : "Custom Model"}
                 </span>
+                {isStale && (
+                  <span className="text-[10px] px-2 py-0.5 rounded-sm font-semibold uppercase tracking-wider bg-amber-500/10 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
+                    Needs Recalculation
+                  </span>
+                )}
               </div>
               <h3 className="font-bold text-lg text-foreground leading-tight line-clamp-1">{name}</h3>
               <p className="text-sm text-muted-foreground line-clamp-2 leading-relaxed">{description}</p>
@@ -67,7 +96,7 @@ export function ModelCard({ id, name, description, category, lastModified, type,
             <div className="bg-secondary/40 rounded-lg p-3 grid grid-cols-2 gap-3 mb-4">
                <div className="space-y-1">
                  <span className="text-[10px] text-muted-foreground uppercase font-bold block">Status</span>
-                 <span className="text-sm font-medium">Draft</span>
+                 <span className={`text-sm font-medium ${statusClass}`}>{statusLabel}</span>
                </div>
                <div className="space-y-1">
                  <span className="text-[10px] text-muted-foreground uppercase font-bold block">Type</span>

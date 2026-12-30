@@ -86,6 +86,7 @@ export default function ScenarioDetailPage() {
     const [isCalculating, setIsCalculating] = useState(false)
     const [isExporting, setIsExporting] = useState(false)
     const [isExportingPdf, setIsExportingPdf] = useState(false)
+    const [hideTrailingZeroYears, setHideTrailingZeroYears] = useState(false)
 
     const getAuthToken = () => {
         if (!token) return '';
@@ -233,12 +234,22 @@ export default function ScenarioDetailPage() {
         const valuation = getValuationMetrics()
 
         // Extract periods from first IS line item
-        const periods = incomeStatement.length > 0
+        const allPeriods = incomeStatement.length > 0
             ? Object.keys(incomeStatement[0].values_by_period || {}).sort()
             : []
+        const totalRevenue = getLineItem('Income Statement', 'Total Revenue')
+        let lastActiveIdx = allPeriods.length - 1
+        if (hideTrailingZeroYears && totalRevenue) {
+            for (let i = allPeriods.length - 1; i >= 0; i--) {
+                if (Math.abs(Number(totalRevenue[allPeriods[i]] || 0)) > 0) {
+                    lastActiveIdx = i
+                    break
+                }
+            }
+        }
+        const periods = hideTrailingZeroYears ? allPeriods.slice(0, lastActiveIdx + 1) : allPeriods
 
         // Key line items
-        const totalRevenue = getLineItem('Income Statement', 'Total Revenue')
         const ebitda = getLineItem('Income Statement', 'EBITDA')
         const netIncome = getLineItem('Income Statement', 'Net Income')
         const balanceCheck = getLineItem('Balance Sheet', 'Balance Check (should be 0)')
@@ -291,7 +302,7 @@ export default function ScenarioDetailPage() {
             trendData,
             marginData,
         }
-    }, [results])
+    }, [results, hideTrailingZeroYears])
 
     const hasResults = parsed && parsed.periods.length > 0
 
@@ -773,13 +784,23 @@ export default function ScenarioDetailPage() {
                 <TabsContent value="statements" className="space-y-6">
                     {parsed && (
                         <Tabs defaultValue="is" className="space-y-4">
-                            <div className="w-full overflow-x-auto no-scrollbar pb-2">
-                                <TabsList className="inline-flex w-max min-w-full justify-start">
-                                    <TabsTrigger value="is">Income Statement</TabsTrigger>
-                                    <TabsTrigger value="bs">Balance Sheet</TabsTrigger>
-                                    <TabsTrigger value="cfs">Cash Flow</TabsTrigger>
-                                    <TabsTrigger value="debt">Debt Schedule</TabsTrigger>
-                                </TabsList>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="overflow-x-auto no-scrollbar pb-1">
+                                    <TabsList className="inline-flex w-max justify-start">
+                                        <TabsTrigger value="is">Income Statement</TabsTrigger>
+                                        <TabsTrigger value="bs">Balance Sheet</TabsTrigger>
+                                        <TabsTrigger value="cfs">Cash Flow</TabsTrigger>
+                                        <TabsTrigger value="debt">Debt Schedule</TabsTrigger>
+                                    </TabsList>
+                                </div>
+                                <Button
+                                    variant={hideTrailingZeroYears ? "default" : "outline"}
+                                    size="sm"
+                                    onClick={() => setHideTrailingZeroYears((prev) => !prev)}
+                                    className="text-xs"
+                                >
+                                    {hideTrailingZeroYears ? "Showing Active Years Only" : "Hide Trailing Zero Years"}
+                                </Button>
                             </div>
 
                             <TabsContent value="is">

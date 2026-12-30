@@ -38,7 +38,7 @@ import { SensitivityAnalysisTab } from "@/components/models/SensitivityAnalysisT
 import { ScenarioComparisonTab } from "@/components/models/ScenarioComparisonTab"
 import { QuickEditPanel } from "@/components/models/QuickEditPanel"
 
-import { API_BASE_URL } from "@/lib/api"
+import { API_BASE_URL, apiFetch } from "@/lib/api"
 
 // ─── HELPER COMPONENTS ────────────────────────────────────────────────────────
 
@@ -93,9 +93,7 @@ export default function ModelDetailPage() {
     const fetchModelDetails = async () => {
       try {
         setIsLoading(true)
-        const response = await fetch(`${API_BASE_URL}/models/${id}/`, {
-          headers: { 'Authorization': `JWT ${getAuthToken()}` }
-        })
+        const response = await apiFetch(`/models/${id}/`, {}, token)
 
         if (!response.ok) throw new Error('Failed to fetch model details')
 
@@ -131,9 +129,7 @@ export default function ModelDetailPage() {
 
       setIsAddingScenario(true)
       try {
-          const res = await fetch(`${API_BASE_URL}/scenarios/${baseScenario.id}/`, {
-              headers: { 'Authorization': `JWT ${getAuthToken()}` }
-          })
+          const res = await apiFetch(`/scenarios/${baseScenario.id}/`, {}, token)
           if (!res.ok) throw new Error("Failed to fetch base scenario for cloning")
           
           let fullScenarioData = await res.json()
@@ -147,14 +143,11 @@ export default function ModelDetailPage() {
           fullScenarioData.scenario_type = newScenarioType
           fullScenarioData.model = model.id
 
-          const createRes = await fetch(`${API_BASE_URL}/scenarios/`, {
+          const createRes = await apiFetch(`/scenarios/`, {
               method: 'POST',
-              headers: { 
-                  'Authorization': `JWT ${getAuthToken()}`,
-                  'Content-Type': 'application/json'
-              },
+              headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(fullScenarioData)
-          })
+          }, token)
 
           if (!createRes.ok) throw new Error("Failed to create new scenario")
 
@@ -172,10 +165,7 @@ export default function ModelDetailPage() {
   const handleCalculate = async () => {
     try {
       setIsCalculating(true)
-      const res = await fetch(`${API_BASE_URL}/models/${id}/calculate/`, {
-        method: "POST",
-        headers: { "Authorization": `JWT ${getAuthToken()}` }
-      })
+      const res = await apiFetch(`/models/${id}/calculate/`, { method: "POST" }, token)
       
       if (!res.ok) {
         let errDetail = "Failed to calculate model"
@@ -200,10 +190,7 @@ export default function ModelDetailPage() {
     if (!confirm("Are you sure you want to permanently delete this model?")) return;
     try {
       setIsDeleting(true)
-      const res = await fetch(`${API_BASE_URL}/models/${id}/`, {
-        method: "DELETE",
-        headers: { "Authorization": `JWT ${getAuthToken()}` }
-      })
+      const res = await apiFetch(`/models/${id}/`, { method: "DELETE" }, token)
       if (!res.ok) throw new Error("Failed to delete model")
       
       toast({ title: "Success", description: "Model deleted successfully." })
@@ -217,9 +204,7 @@ export default function ModelDetailPage() {
   const handleExportExcel = async () => {
     setIsExporting(true)
     try {
-      const res = await fetch(`${API_BASE_URL}/models/${id}/export_excel/`, {
-        headers: { 'Authorization': `JWT ${getAuthToken()}` }
-      })
+      const res = await apiFetch(`/models/${id}/export_excel/`, {}, token)
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}))
         throw new Error(errorData.detail || errorData.error || 'Export failed')
@@ -244,9 +229,7 @@ export default function ModelDetailPage() {
   const handleExportPdf = async () => {
     setIsExportingPdf(true)
     try {
-      const res = await fetch(`${API_BASE_URL}/models/${id}/export_pdf/`, {
-        headers: { 'Authorization': `JWT ${getAuthToken()}` }
-      })
+      const res = await apiFetch(`/models/${id}/export_pdf/`, {}, token)
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}))
         throw new Error(errorData.detail || errorData.error || 'PDF Export failed')

@@ -20,7 +20,7 @@ import {
 } from "recharts"
 import { useToast } from "@/hooks/use-toast"
 
-import { API_BASE_URL } from "@/lib/api"
+import { API_BASE_URL, apiFetch } from "@/lib/api"
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -184,10 +184,7 @@ export default function ReportDetailPage() {
     try {
       if (showLoadingState) setIsLoading(true)
       setError(null)
-      const res = await fetch(`${API_BASE_URL}/reports/${id}/`, {
-        headers: { Authorization: `JWT ${getAuthToken()}` },
-        cache: 'no-store'
-      })
+      const res = await apiFetch(`/reports/${id}/`, { cache: 'no-store' }, token)
 
       if (!res.ok) {
         let errDetail = `Failed to fetch report (${res.status})`
@@ -220,13 +217,10 @@ export default function ReportDetailPage() {
     
     try {
       setIsCalculating(true)
-      const res = await fetch(`${API_BASE_URL}/models/${report.financial_model}/calculate/`, {
+      const res = await apiFetch(`/models/${report.financial_model}/calculate/`, {
         method: "POST",
-        headers: {
-          "Authorization": `JWT ${getAuthToken()}`,
-          "Content-Type": "application/json"
-        }
-      })
+        headers: { "Content-Type": "application/json" }
+      }, token)
       
       if (!res.ok) {
         let errDetail = "Failed to calculate model"

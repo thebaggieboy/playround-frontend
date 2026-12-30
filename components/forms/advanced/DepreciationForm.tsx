@@ -55,7 +55,51 @@ export function DepreciationForm({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <InputField label={`${subType} Default Depreciation Method`} type="select" options={["Straight Line", "Declining Balance", "Sum of Years Digits"]} defaultValue="Straight Line" tooltip={`The accounting method applied to ${subType} assets without a separate approved asset-class policy.`} value={formData?.depreciationMethod} onChange={(val) => updateFormData('depreciationMethod', val)} />
-        <InputField label={`${subType} Weighted Average Asset Life`} type="number" suffix="years" defaultValue="20" tooltip={`The blended useful life of tangible ${subType} assets; set component-specific lives below where they differ.`} value={formData?.overallWeightedAverageLife} onChange={(val) => updateFormData('overallWeightedAverageLife', Number(val))} />
+        <InputField label={`${subType} Weighted Average Asset Life`} type="number" suffix="years" defaultValue="20" tooltip="Reference blended useful life. Set exact lives per asset class in the table below." value={formData?.overallWeightedAverageLife} onChange={(val) => updateFormData('overallWeightedAverageLife', Number(val))} />
+      </div>
+
+      {/* Explicit per-class useful life table (FE-7 UX) */}
+      <div className="pt-6 border-t border-border">
+        <h4 className="text-sm font-semibold text-foreground mb-1">Per-Class Asset Lives (Linked to CAPEX)</h4>
+        <p className="text-xs text-muted-foreground mb-4">Each asset class keeps its own useful life and pulls its value directly from the Capital Expenditure tab on every save.</p>
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
+              <tr>
+                <th className="px-4 py-2.5 text-left font-medium">Asset Class</th>
+                <th className="px-4 py-2.5 text-right font-medium">CAPEX Value ($)</th>
+                <th className="px-4 py-2.5 text-right font-medium">Useful Life (years)</th>
+                <th className="px-4 py-2.5 text-right font-medium">Residual (%)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {[
+                { label: "Buildings & Civil Works", value: Number(formData?.buildingCivilWorks ?? formData?.constructionBuildingCost ?? 0), lifeField: "lifeBuildings", defaultLife: 40, residual: "10%" },
+                { label: "Plant, Equipment & Machinery", value: Number(formData?.plantMachineryEquipment ?? formData?.equipmentMachineryCost ?? 0), lifeField: "lifeEquipment", defaultLife: 15, residual: "5%" },
+                { label: "Furniture, Fixtures & Equipment (FF&E)", value: Number(formData?.ffeFurnitureFixtures ?? formData?.ffeCost ?? 0), lifeField: "lifeFfe", defaultLife: 7, residual: "0%" },
+                { label: "Vehicles & IT Equipment", value: Number(formData?.vehiclesItEquipment ?? 0), lifeField: "lifeVehicles", defaultLife: 5, residual: "0%" },
+                { label: "Project Contingency ($ + %)", value: Number(formData?.projectContingency ?? 0) + ((Number(formData?.landValue ?? 0) + Number(formData?.buildingCivilWorks ?? 0) + Number(formData?.plantMachineryEquipment ?? 0) + Number(formData?.ffeFurnitureFixtures ?? 0) + Number(formData?.vehiclesItEquipment ?? 0)) * Number(formData?.contingencyPct ?? 0) / 100), lifeField: "lifeContingency", defaultLife: 15, residual: "0%" },
+                { label: "Pre-Operating Expenses", value: Number(formData?.preOperatingExpenses ?? 0), lifeField: "lifePreOp", defaultLife: 5, residual: "0%" },
+              ].map((row) => (
+                <tr key={row.lifeField} className="hover:bg-muted/20">
+                  <td className="px-4 py-2.5 font-medium text-foreground">{row.label}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">${row.value.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                  <td className="px-4 py-2 text-right w-36">
+                    <input
+                      type="number"
+                      min={1}
+                      max={100}
+                      value={formData?.[row.lifeField] ?? row.defaultLife}
+                      onChange={(e) => updateFormData(row.lifeField, Number(e.target.value))}
+                      className="w-24 rounded-md border border-border bg-background px-2.5 py-1 text-right text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    />
+                  </td>
+                  <td className="px-4 py-2.5 text-right text-muted-foreground">{row.residual}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {isStandardOrExpert && (
