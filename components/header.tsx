@@ -100,14 +100,11 @@ export function Header() {
       className="sticky top-0 z-50 bg-white/80 backdrop-blur-xl border-b border-slate-200 shadow-sm transition-all duration-300"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4">
-        {/* Logo */}
+        {/* Logo — always display full PLYGROUND wordmark on all screen sizes */}
         <Link href={"/"}>
           <div className="flex items-center gap-2 group shrink-0">
-            <span className="font-bold text-slate-900 text-lg group-hover:text-blue-600 transition-colors duration-200 hidden sm:inline tracking-tight">
+            <span className="font-bold text-slate-900 text-base sm:text-lg group-hover:text-blue-600 transition-colors duration-200 tracking-tight whitespace-nowrap">
               PLYGROUND
-            </span>
-            <span className="font-bold text-slate-900 text-lg group-hover:text-blue-600 transition-colors duration-200 sm:hidden tracking-tight">
-              P
             </span>
           </div>
         </Link>

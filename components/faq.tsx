@@ -57,10 +57,10 @@ export function FAQ() {
           viewport={{ once: true }}
           className="text-center mb-12 lg:mb-16"
         >
-          <h2 className="text-3xl lg:text-4xl font-bold text-slate-900 mb-4">
+          <h2 className="text-3xl lg:text-4xl font-bold text-slate-900 leading-[1.08] tracking-tight mb-2">
             Frequently Asked Questions
           </h2>
-          <p className="text-lg text-slate-500">
+          <p className="text-sm md:text-base text-slate-700 leading-snug">
             Find answers to common questions about Playground
           </p>
         </motion.div>
@@ -76,22 +76,22 @@ export function FAQ() {
             <motion.div
               key={index}
               variants={itemVariants}
-              className="border border-[#e8e4df] rounded-xl overflow-hidden bg-[#faf9f7] shadow-sm shadow-[#e8e4df]/30 hover:border-blue-200 transition-all duration-300"
+              className="border border-slate-300 rounded-none overflow-hidden bg-white hover:border-slate-900 transition-colors duration-200"
             >
               <button
                 onClick={() =>
                   setOpenIndex(openIndex === index ? -1 : index)
                 }
-                className="w-full px-6 py-4 flex items-center justify-between hover:bg-[#f5f0ea]/50 transition-colors duration-300"
+                className="w-full px-5 py-3.5 flex items-center justify-between hover:bg-slate-50 transition-colors duration-200"
               >
-                <span className="font-semibold text-slate-900 text-left">
+                <span className="text-sm font-bold text-slate-900 text-left leading-tight">
                   {faq.question}
                 </span>
                 <motion.div
                   animate={{ rotate: openIndex === index ? 180 : 0 }}
                   transition={{ duration: 0.3 }}
                 >
-                  <ChevronDown className="w-5 h-5 text-slate-400" />
+                  <ChevronDown className="w-4 h-4 text-slate-700" />
                 </motion.div>
               </button>
 
@@ -104,8 +104,8 @@ export function FAQ() {
                 transition={{ duration: 0.3 }}
                 className="overflow-hidden"
               >
-                <div className="px-6 py-4 border-t border-[#e8e4df] bg-[#f5f0ea]/30">
-                  <p className="text-slate-500 leading-relaxed">
+                <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50">
+                  <p className="text-[13px] text-slate-700 leading-snug">
                     {faq.answer}
                   </p>
                 </div>

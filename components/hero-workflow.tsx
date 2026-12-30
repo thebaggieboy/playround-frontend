@@ -58,10 +58,10 @@ export function HeroWorkflow() {
           transition={{ duration: 0.6 }}
           className="max-w-2xl mx-auto text-center mb-16 md:mb-20"
         >
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-slate-900 mb-4 text-balance">
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-slate-900 leading-[1.06] tracking-tight mb-3 text-balance">
             Your Financial Analysis Workflow
           </h2>
-          <p className="text-lg text-slate-500 leading-relaxed">
+          <p className="text-sm md:text-base text-slate-700 leading-snug">
             Four simple steps from data to insights, all within Playground's
             intuitive platform.
           </p>
@@ -84,24 +84,24 @@ export function HeroWorkflow() {
                 <div className="hidden lg:block absolute top-5 -right-3 w-6 h-px bg-[#e8e4df]" />
               )}
 
-              <div className="space-y-4 p-6 rounded-xl bg-white border border-[#e8e4df] shadow-sm shadow-[#e8e4df]/30 hover:shadow-md hover:border-blue-200 hover:-translate-y-1 transition-all duration-300">
+              <div className="space-y-3 p-5 rounded-none bg-white border border-slate-300 hover:border-slate-900 hover:-translate-y-0.5 transition-all duration-200">
                 {/* Step number */}
-                <div className="w-10 h-10 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-lg group-hover:scale-105 transition-transform duration-300">
+                <div className="w-9 h-9 rounded-none bg-slate-900 group-hover:bg-blue-600 text-white font-bold flex items-center justify-center text-sm transition-colors duration-200">
                   {step.number}
                 </div>
 
                 {/* Content */}
-                <div className="space-y-3">
-                  <h3 className="text-lg font-semibold text-slate-900">
+                <div className="space-y-2">
+                  <h3 className="text-base font-bold text-slate-900 leading-tight">
                     {step.title}
                   </h3>
-                  <p className="text-sm text-slate-500 leading-relaxed">
+                  <p className="text-[13px] text-slate-700 leading-snug">
                     {step.description}
                   </p>
 
                   {/* Highlight */}
-                  <div className="flex items-center gap-2 text-sm text-blue-600 font-medium pt-2">
-                    <Check className="w-4 h-4" />
+                  <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-blue-700 font-bold pt-2">
+                    <Check className="w-3.5 h-3.5" />
                     {step.highlight}
                   </div>
                 </div>

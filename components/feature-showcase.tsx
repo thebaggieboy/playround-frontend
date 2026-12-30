@@ -60,10 +60,10 @@ export function FeatureShowcase() {
 
             <div className="container mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="text-center max-w-3xl mx-auto mb-20">
-                    <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-white tracking-tight mb-4">
-                        Everything you need for <span className="text-blue-400">financial clarity</span>
+                    <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white leading-[1.05] tracking-tight mb-3">
+                        Everything you need for <span className="text-blue-300">financial clarity</span>
                     </h2>
-                    <p className="text-lg text-slate-400">
+                    <p className="text-sm sm:text-base text-slate-300 leading-snug">
                         A complete suite of tools designed to transform complex financial data into beautiful, actionable insights.
                     </p>
                 </div>
@@ -77,21 +77,21 @@ export function FeatureShowcase() {
                             {/* Content Side */}
                             <div className="flex-1 space-y-8 w-full">
                                 <div className="space-y-4">
-                                    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#1a3264] border border-[#264a82]">
-                                        <feature.icon className="w-4 h-4 text-blue-400" />
-                                        <span className="text-sm font-medium text-blue-300">
+                                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-none bg-[#1a3264] border border-blue-400/30">
+                                        <feature.icon className="w-3.5 h-3.5 text-blue-300" />
+                                        <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-blue-200">
                                             {feature.title}
                                         </span>
                                     </div>
-                                    <h3 className="text-2xl sm:text-3xl md:text-4xl font-bold text-white tracking-tight">
+                                    <h3 className="text-2xl sm:text-3xl md:text-4xl font-bold text-white leading-tight tracking-tight">
                                         {feature.heading}
                                     </h3>
-                                    <p className="text-lg text-slate-400 leading-relaxed">
+                                    <p className="text-sm sm:text-base text-slate-300 leading-snug">
                                         {feature.description}
                                     </p>
                                 </div>
 
-                                <ul className="space-y-4">
+                                <ul className="space-y-2.5">
                                     {feature.benefits.map((benefit, i) => (
                                         <motion.li
                                             initial={{ opacity: 0, x: -20 }}
@@ -99,9 +99,9 @@ export function FeatureShowcase() {
                                             viewport={{ once: true }}
                                             transition={{ delay: i * 0.1 }}
                                             key={i}
-                                            className="flex items-center gap-3 text-slate-300"
+                                            className="flex items-center gap-2.5 text-sm text-slate-200 leading-snug"
                                         >
-                                            <CheckCircle2 className="w-5 h-5 text-blue-500 shrink-0" />
+                                            <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
                                             <span>{benefit}</span>
                                         </motion.li>
                                     ))}
@@ -119,14 +119,14 @@ export function FeatureShowcase() {
                                     viewport={{ once: true, margin: "-100px" }}
                                     transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
                                     style={{ transformPerspective: "1200px" }}
-                                    className="relative rounded-[1.25rem] overflow-hidden border border-white/[0.1] bg-[#030712] shadow-[0_30px_100px_-20px_rgba(0,0,0,0.9)] ring-1 ring-white/5"
+                                    className="relative rounded-none overflow-hidden border border-white/20 bg-[#030712] shadow-[0_30px_100px_-20px_rgba(0,0,0,0.9)]"
                                 >
-                                    {/* Safari/macOS Window Header */}
-                                    <div className="bg-white/[0.03] backdrop-blur-xl border-b border-white/[0.05] flex items-center px-4 h-10 w-full relative z-20">
-                                        <div className="flex items-center gap-1.5 opacity-60 group-hover:opacity-100 transition-opacity duration-300">
-                                            <div className="w-2.5 h-2.5 rounded-full bg-[#333] group-hover:bg-[#FF5F56] transition-colors duration-300" />
-                                            <div className="w-2.5 h-2.5 rounded-full bg-[#333] group-hover:bg-[#FFBD2E] transition-colors duration-300 delay-75" />
-                                            <div className="w-2.5 h-2.5 rounded-full bg-[#333] group-hover:bg-[#27C93F] transition-colors duration-300 delay-150" />
+                                    {/* Window Header */}
+                                    <div className="bg-white/[0.04] backdrop-blur-xl border-b border-white/10 flex items-center px-4 h-9 w-full relative z-20">
+                                        <div className="flex items-center gap-1.5 opacity-70 group-hover:opacity-100 transition-opacity duration-300">
+                                            <div className="w-2 h-2 rounded-none bg-[#444] group-hover:bg-[#FF5F56] transition-colors duration-300" />
+                                            <div className="w-2 h-2 rounded-none bg-[#444] group-hover:bg-[#FFBD2E] transition-colors duration-300 delay-75" />
+                                            <div className="w-2 h-2 rounded-none bg-[#444] group-hover:bg-[#27C93F] transition-colors duration-300 delay-150" />
                                         </div>
                                     </div>
 

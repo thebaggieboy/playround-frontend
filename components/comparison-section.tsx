@@ -93,17 +93,17 @@ export function ComparisonSection() {
           transition={{ duration: 0.6 }}
           className="text-center mb-14"
         >
-          <div className="inline-flex items-center gap-2 mb-5 px-4 py-2 rounded-full bg-blue-50 border border-blue-100">
-            <Scale className="w-4 h-4 text-blue-600" />
-            <span className="text-sm font-medium text-blue-600">
+          <div className="inline-flex items-center gap-2 mb-4 px-3.5 py-1.5 rounded-none bg-blue-50 border border-blue-200">
+            <Scale className="w-3.5 h-3.5 text-blue-700" />
+            <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-blue-700">
               How We Compare
             </span>
           </div>
-          <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-slate-900 mb-4 text-balance">
+          <h2 className="text-3xl md:text-5xl font-bold text-slate-900 leading-[1.06] tracking-tight mb-3 text-balance">
             Enterprise Power,{" "}
             <span className="text-blue-600">Startup Speed</span>
           </h2>
-          <p className="text-base md:text-lg text-slate-500 max-w-2xl mx-auto leading-relaxed">
+          <p className="text-sm md:text-base text-slate-700 max-w-2xl mx-auto leading-snug">
             Get the capabilities of Anaplan and Jedox without the complexity or
             enterprise price tag.
           </p>
@@ -114,31 +114,31 @@ export function ComparisonSection() {
           initial={{ opacity: 0, y: 20 }}
           animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
           transition={{ duration: 0.6, delay: 0.2 }}
-          className="rounded-xl border border-[#e8e4df] bg-white overflow-x-auto shadow-sm"
+          className="rounded-none border border-slate-300 bg-white overflow-x-auto"
         >
           <div className="min-w-[520px]">
             {/* Table Header */}
-            <div className="grid grid-cols-4 border-b border-[#e8e4df]">
-              <div className="p-5">
-                <span className="text-sm font-medium text-slate-500">
+            <div className="grid grid-cols-4 border-b border-slate-300">
+              <div className="p-4">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
                   Feature
                 </span>
               </div>
-              <div className="p-5 bg-blue-600 text-center relative">
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-blue-700 text-[10px] font-bold text-white uppercase tracking-wider">
+              <div className="p-4 bg-blue-600 text-center relative">
+                <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-none bg-slate-900 text-[9px] font-bold text-white uppercase tracking-[0.12em]">
                   Best Value
                 </div>
-                <span className="text-sm font-bold text-white">
+                <span className="text-xs font-bold uppercase tracking-wider text-white">
                   Playground
                 </span>
               </div>
-              <div className="p-5 text-center">
-                <span className="text-sm font-medium text-slate-500">
+              <div className="p-4 text-center">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
                   Spreadsheets
                 </span>
               </div>
-              <div className="p-5 text-center">
-                <span className="text-sm font-medium text-slate-500">
+              <div className="p-4 text-center">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
                   Enterprise CPM
                 </span>
               </div>
@@ -186,7 +186,7 @@ export function ComparisonSection() {
         >
           <a
             href="/signup"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-all duration-200 hover:shadow-lg hover:shadow-blue-900/20 hover:-translate-y-0.5"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-none bg-slate-900 hover:bg-blue-600 text-white text-xs font-bold uppercase tracking-wider transition-all duration-200"
           >
             Start for free - no credit card required
             <ArrowRight className="w-4 h-4" />

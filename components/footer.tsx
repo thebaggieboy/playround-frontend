@@ -6,15 +6,15 @@ export function Footer() {
       <div className="max-w-7xl mx-auto relative z-10">
         <div className="grid md:grid-cols-4 gap-8 mb-8">
           <div>
-            <div className="flex items-center gap-2 mb-4 group">
-              <div className="w-6 h-6 bg-blue-600 rounded-lg flex items-center justify-center group-hover:shadow-lg group-hover:shadow-blue-900/30 transition-all duration-300">
-                <span className="text-white font-bold text-sm">P</span>
+            <div className="flex items-center gap-2 mb-3 group">
+              <div className="w-6 h-6 bg-blue-600 rounded-none flex items-center justify-center transition-all duration-200">
+                <span className="text-white font-bold text-xs">P</span>
               </div>
-              <span className="font-bold text-white group-hover:text-blue-400 transition-colors duration-300">
-                Playground
+              <span className="font-bold text-white tracking-wider uppercase text-sm group-hover:text-blue-300 transition-colors duration-200">
+                PLYGROUND
               </span>
             </div>
-            <p className="text-sm text-slate-400">
+            <p className="text-xs text-slate-300 leading-snug">
               Financial analysis made simple.
             </p>
           </div>

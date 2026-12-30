@@ -58,7 +58,7 @@ export function TrustedBy() {
           transition={{ duration: 0.6 }}
           className="text-center mb-12"
         >
-          <p className="text-sm font-medium text-slate-500 uppercase tracking-wider mb-8">
+          <p className="text-[11px] font-semibold text-slate-700 uppercase tracking-[0.14em] mb-6">
             Trusted by finance teams at leading institutions
           </p>
           <div className="relative overflow-hidden">
@@ -68,14 +68,14 @@ export function TrustedBy() {
               {[...logoNames, ...logoNames].map((name, i) => (
                 <div
                   key={i}
-                  className="flex-shrink-0 mx-8 flex items-center gap-2 px-6 py-3 rounded-xl border border-slate-200 bg-slate-50/50 shadow-sm"
+                  className="flex-shrink-0 mx-6 flex items-center gap-2.5 px-5 py-2.5 rounded-none border border-slate-300 bg-slate-50"
                 >
-                  <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center border border-slate-200 shadow-sm">
-                    <span className="text-xs font-bold text-slate-800">
+                  <div className="w-7 h-7 rounded-none bg-slate-900 flex items-center justify-center">
+                    <span className="text-[11px] font-bold text-white">
                       {name[0]}
                     </span>
                   </div>
-                  <span className="text-sm font-semibold text-slate-800 whitespace-nowrap">
+                  <span className="text-xs font-semibold text-slate-900 whitespace-nowrap tracking-wide">
                     {name}
                   </span>
                 </div>
@@ -103,16 +103,16 @@ export function TrustedBy() {
                     : { opacity: 0, y: 10 }
                 }
                 transition={{ duration: 0.4, delay: 0.3 + index * 0.08 }}
-                className="flex items-center gap-3 p-4 rounded-2xl border border-slate-200 bg-white hover:border-slate-300 hover:shadow-md transition-all duration-300 shadow-sm"
+                className="flex items-center gap-3 p-4 rounded-none border border-slate-300 bg-white hover:border-slate-900 transition-colors duration-200"
               >
-                <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center flex-shrink-0">
-                  <Icon className="w-5 h-5 text-blue-600" />
+                <div className="w-9 h-9 rounded-none bg-blue-50 border border-blue-200 flex items-center justify-center flex-shrink-0">
+                  <Icon className="w-4 h-4 text-blue-700" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-slate-900">
+                  <p className="text-xs font-bold text-slate-900 leading-tight uppercase tracking-wide">
                     {badge.label}
                   </p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-[11px] text-slate-600 leading-snug mt-0.5">
                     {badge.description}
                   </p>
                 </div>
