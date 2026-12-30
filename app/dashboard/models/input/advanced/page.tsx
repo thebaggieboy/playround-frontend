@@ -73,6 +73,7 @@ import {
 } from "../../../../../components/forms/advanced/IndustryConfig"
 // API Configuration
 import { API_BASE_URL } from "@/lib/api"
+import { fetchParameterLibrary, type ParameterLibraryResponse } from "@/lib/library"
 
 
 
@@ -864,6 +865,16 @@ export default function InputModelPage() {
   const [isLoadingExistingModel, setIsLoadingExistingModel] = useState(false)
   const [existingModelLoadError, setExistingModelLoadError] = useState<string | null>(null)
   const [hasCalculationResults, setHasCalculationResults] = useState(false)
+  const [serverLibrary, setServerLibrary] = useState<ParameterLibraryResponse | null>(null)
+
+  useEffect(() => {
+    const authToken = typeof token === "string" ? token : token?.access
+    fetchParameterLibrary(authToken || undefined)
+      .then((lib) => setServerLibrary(lib))
+      .catch(() => {
+        // Fallback silently to bundled defaults when offline
+      })
+  }, [token])
 
   // Progress tracking
   const [completionPercentage, setCompletionPercentage] = useState(0)

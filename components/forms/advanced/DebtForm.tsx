@@ -47,12 +47,19 @@ export function DebtForm({
     amount(formData.vatOnConstructionPct, formData.vatOnConstruction),
   ].reduce((total, percentage) => total + percentage, 0)
   const fixedSoftCosts = amount(formData.projectContingency) + amount(formData.preOperatingExpenses)
-  const totalProjectCost = hardCosts * (1 + softCostPct / 100) + fixedSoftCosts
+  const capexExclFinancing = hardCosts * (1 + softCostPct / 100) + fixedSoftCosts
   const equityPercentage = amount(formData.equityPercentage)
   const debtPercentage = amount(formData.debtPercentage)
+  const allInInterestRate = amount(formData?.baseRateValue) + amount(formData?.interestMarginSpread)
+  const constructionYears = Math.max(amount(formData?.constructionDurationMonths) / 12, 0)
+  const debtBase = capexExclFinancing * debtPercentage / 100
+  const estimatedIdc = (formData?.capitalizeInterestDuringConstruction ?? true)
+    ? debtBase * 0.5 * (allInInterestRate / 100) * constructionYears
+    : 0
+  const estimatedFees = debtBase * (amount(formData?.upfrontFees, formData?.upfrontFeesPct) / 100)
+  const totalProjectCost = capexExclFinancing + estimatedIdc + estimatedFees
   const equityAmount = totalProjectCost * equityPercentage / 100
   const debtAmount = totalProjectCost * debtPercentage / 100
-  const allInInterestRate = amount(formData?.baseRateValue) + amount(formData?.interestMarginSpread)
 
   const handleAddTranche = () => {
     if (customDebtTranches.length < 5) {

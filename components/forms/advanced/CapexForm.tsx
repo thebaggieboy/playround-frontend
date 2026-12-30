@@ -102,8 +102,17 @@ export function CapexForm({
   })
 
   const totalCapexExclFinancing = hardCosts + softCosts
+  const debtPctForIdc = Number(formData.debtPercentage ?? 0)
+  const allInRate = Number(formData.baseRateValue ?? 0) + Number(formData.interestMarginSpread ?? 0)
+  const buildYears = Math.max(Number(formData.constructionDurationMonths ?? 0) / 12, 0)
+  const debtBase = totalCapexExclFinancing * debtPctForIdc / 100
+  const estimatedIdc = (formData.capitalizeInterestDuringConstruction ?? true)
+    ? debtBase * 0.5 * (allInRate / 100) * buildYears
+    : 0
+  const estimatedUpfrontFees = debtBase * (Number(formData.upfrontFees ?? formData.upfrontFeesPct ?? 0) / 100)
+  const totalProjectCostInclFinancing = totalCapexExclFinancing + estimatedIdc + estimatedUpfrontFees
   const capacity = Number(formData.projectCapacity ?? formData.totalCapacity ?? 0)
-  const costPerUnit = capacity > 0 ? totalCapexExclFinancing / capacity : 0
+  const costPerUnit = capacity > 0 ? totalProjectCostInclFinancing / capacity : 0
 
   // Drawdown validation
   const ddY1 = Number(formData.drawdownYear1 ?? 0)
@@ -286,8 +295,12 @@ export function CapexForm({
               <span className="text-sm font-bold text-primary">{currencySymbol}{formatNumber(totalCapexExclFinancing)}</span>
             </div>
             <div className="flex justify-between items-center py-2 border-b border-border">
-              <span className="text-sm text-muted-foreground">Estimated Capitalized Interest</span>
-              <span className="text-sm font-medium italic text-muted-foreground">Calculated in engine</span>
+              <span className="text-sm text-muted-foreground">Estimated IDC & Upfront Fees</span>
+              <span className="text-sm font-medium">{currencySymbol}{formatNumber(estimatedIdc + estimatedUpfrontFees)}</span>
+            </div>
+            <div className="flex justify-between items-center py-2 border-b border-border bg-primary/5 -mx-2 px-2 rounded">
+              <span className="text-sm font-semibold text-foreground">Total Project Cost (Incl. Financing)</span>
+              <span className="text-sm font-bold text-primary">{currencySymbol}{formatNumber(totalProjectCostInclFinancing)}</span>
             </div>
             <div className="flex justify-between items-center py-2 pt-4">
               <span className="text-sm font-semibold text-foreground">Est. CAPEX Per {formData.capacityUnit || "Capacity Unit"}</span>
